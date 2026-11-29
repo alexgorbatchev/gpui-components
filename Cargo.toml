@@ -1,0 +1,29 @@
+[package]
+name = "gpui-components"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "MIT"
+repository = "https://github.com/alexgorbatchev/gpui-components"
+description = "Components for GPUI that extend Ely's"
+# Distributed from GitHub.
+publish = false
+
+[dependencies]
+ely-core = { version = "=0.2.0", default-features = false }
+# The release Ely requires.
+gpui = { package = "gpui-pre", version = "=0.3.10" }
+
+[dev-dependencies]
+anyhow = "1"
+ely-core = { version = "=0.2.0", features = ["test-support"] }
+gpui = { package = "gpui-pre", version = "=0.3.10", features = ["test-support"] }
+gpui_platform = { package = "gpui-pre-platform", version = "=0.3.10", features = ["font-kit", "runtime_shaders", "wayland", "x11", "test-support"] }
+
+[profile.dev]
+debug = "line-tables-only"
+
+# GPUI and text shaping are far too slow unoptimized.
+[profile.dev.package."*"]
+debug = false
+opt-level = 2
