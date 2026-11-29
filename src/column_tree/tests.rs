@@ -137,24 +137,22 @@ fn press(selector: &str, times: usize, cx: &mut VisualTestContext) {
 }
 
 #[gpui::test]
-fn guides_and_chevrons_follow_depth(cx: &mut TestAppContext) {
+fn lines_and_chevrons_follow_depth(cx: &mut TestAppContext) {
     let (_, _, cx) = open(sample(), false, cx);
     let root = drawn("column-tree-chevron-a", cx).unwrap();
     let child = drawn("column-tree-chevron-b", cx).unwrap();
     assert_eq!(child.left() - root.left(), root.size.width);
-    assert!(drawn("column-tree-guide-a-0", cx).is_none());
-    assert!(drawn("column-tree-guide-c-0", cx).is_some());
-    assert!(drawn("column-tree-guide-c-1", cx).is_none());
-    // The line through one child meets the line through the next.
-    let (b, c) = (
-        drawn("column-tree-guide-b-0", cx).unwrap(),
-        drawn("column-tree-guide-c-0", cx).unwrap(),
-    );
-    assert_eq!((b.left(), b.bottom()), (c.left(), c.top()));
-    assert!(
-        drawn("column-tree-guide-d-0", cx).is_none(),
-        "it ends there"
-    );
+    // Each child joins its parent's line, which ends at the last.
+    let line = |name: &str, cx: &mut VisualTestContext| drawn(&format!("column-tree-{name}"), cx);
+    let stem = line("stem-a-0", cx).expect("a line starts under the parent");
+    let fork = line("fork-b-0", cx).expect("the first child's goes on");
+    let last = line("last-c-0", cx).expect("the last child's ends");
+    assert_eq!((stem.left(), stem.bottom()), (fork.left(), fork.top()));
+    assert_eq!((fork.left(), fork.bottom()), (last.left(), last.top()));
+    assert_eq!(stem.center().x, root.center().x, "under the chevron");
+    for name in ["through", "fork", "last", "stem"] {
+        assert!(line(&format!("{name}-d-0"), cx).is_none(), "{name}");
+    }
 }
 
 #[gpui::test]

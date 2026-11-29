@@ -5,12 +5,9 @@ use ely_core::{
     theme::{ActiveTheme as _, Radius},
     typography::Ellipsis,
 };
-use gpui::{
-    AnyElement, App, Bounds, Div, ElementId, Hsla, IntoElement, Pixels, Role, Window, canvas, div,
-    fill, point, prelude::*, px, size,
-};
+use gpui::{AnyElement, App, ElementId, IntoElement, Pixels, Role, Window, div, prelude::*};
 
-use super::{Cells, Column, Content, OnRow, OnToggle, TreeRow};
+use super::{Cells, Column, Content, OnRow, OnToggle, TreeRow, lines};
 
 /// What drawing rows needs, shared by every range the list asks for.
 pub(super) struct Rows {
@@ -79,7 +76,7 @@ impl Rows {
                     .min_w_0()
                     .h_full()
                     .px_2()
-                    .child(guides(row, cx))
+                    .child(guides(&self.rows, at, cx))
                     .child(self.chevron(at, cx))
                     .child(div().flex_1().min_w_0().overflow_hidden().child(label)),
             )
@@ -125,60 +122,25 @@ impl Rows {
     }
 }
 
-/// A faint line down each level a row sits under.
-fn guides(row: &TreeRow, cx: &App) -> impl IntoElement + use<> {
+/// The lines that join a row to its parent and pass it by.
+fn guides(rows: &[TreeRow], at: usize, cx: &App) -> impl IntoElement + use<> {
     let theme = cx.theme();
-    div()
-        .absolute()
-        .inset_0()
-        .px_2()
-        .flex()
-        .children((0..row.depth).map(|level| {
-            let name = row.key.clone();
-            div()
-                .flex()
-                .flex_none()
-                .justify_center()
-                .w(theme.tree_indent())
-                .h_full()
-                .child(
-                    hairline(theme.colors.border)
-                        .debug_selector(move || format!("column-tree-guide-{name}-{level}")),
-                )
-        }))
-}
-
-/// A vertical line one pixel wide, on whole device pixels: one that straddles
-/// two can vanish.
-fn hairline(color: Hsla) -> Div {
-    div().w(px(1.)).h_full().child(
-        canvas(
-            |_, _, _| {},
-            move |bounds, _, window, _| {
-                let line = Bounds {
-                    origin: point(snap(bounds.left(), window.scale_factor()), bounds.top()),
-                    size: size(px(1.), bounds.size.height),
+    // Translucent, so it shows as much on a selected row.
+    let color = theme.colors.fg_subtle.opacity(0.45);
+    let row = &rows[at];
+    let branch = row.open.is_some();
+    div().absolute().inset_0().px_2().flex().children(
+        lines::lines(rows, at)
+            .into_iter()
+            .enumerate()
+            .map(|(level, line)| {
+                let slot = div().flex_none().w(theme.tree_indent()).h_full();
+                let Some(line) = line else {
+                    return slot;
                 };
-                window.paint_quad(fill(line, color));
-            },
-        )
-        .size_full(),
+                let name = row.key.clone();
+                slot.debug_selector(move || format!("column-tree-{}-{name}-{level}", line.name()))
+                    .child(lines::draw(line, branch, color))
+            }),
     )
-}
-
-/// The whole device pixel at or before `at`.
-fn snap(at: Pixels, scale: f32) -> Pixels {
-    (at * scale).floor() / scale
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn lines_land_on_device_pixels() {
-        assert_eq!(snap(px(12.7), 1.), px(12.));
-        assert_eq!(snap(px(12.7), 2.), px(12.5));
-        assert_eq!(snap(px(12.), 1.5), px(12.));
-    }
 }

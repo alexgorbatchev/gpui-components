@@ -19,6 +19,7 @@ Components for [GPUI](https://www.gpui.rs) that extend [Ely](https://elygpui.com
 
 - Components are GPUI elements built each frame. `ColumnTree` keeps only a scroll position between frames, and only until you pass your own scroll handle.
 - `ColumnTree` draws only rows in view.
+- Lines join each row to its parent's and end at the last one. `ColumnTree` reads them from the rows' depths, so pass rows depth first.
 - It takes the keyboard only while a focus handle you pass has focus.
 - It reads Ely's theme and panics if Ely was not initialized.
 - Nothing touches the network, the filesystem or the environment.

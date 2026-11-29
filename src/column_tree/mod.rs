@@ -1,4 +1,5 @@
 mod keys;
+mod lines;
 mod row;
 #[cfg(test)]
 mod tests;
@@ -114,9 +115,9 @@ impl Styled for Column {
 ///
 /// Ely's `Tree` keeps what is open to itself and draws one label a row. This
 /// one takes the visible rows with their depth, draws whatever the owner puts
-/// in each row and column, and reports every press. The owner keeps what is
-/// open and selected, so rows can come and go between frames without losing
-/// either.
+/// in each row and column, and reports every press. Lines join each row to its
+/// parent. The owner keeps what is open and selected, so rows can come and go
+/// between frames without losing either.
 ///
 /// Only rows in view are drawn. Give it a height.
 ///
