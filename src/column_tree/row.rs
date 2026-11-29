@@ -5,7 +5,10 @@ use ely_core::{
     theme::{ActiveTheme as _, Radius},
     typography::Ellipsis,
 };
-use gpui::{AnyElement, App, ElementId, IntoElement, Pixels, Role, Window, div, prelude::*};
+use gpui::{
+    AnyElement, App, Bounds, Div, ElementId, Hsla, IntoElement, Pixels, Role, Window, canvas, div,
+    fill, point, prelude::*, px, size,
+};
 
 use super::{Cells, Column, Content, OnRow, OnToggle, TreeRow};
 
@@ -139,11 +142,43 @@ fn guides(row: &TreeRow, cx: &App) -> impl IntoElement + use<> {
                 .w(theme.tree_indent())
                 .h_full()
                 .child(
-                    div()
-                        .debug_selector(move || format!("column-tree-guide-{name}-{level}"))
-                        .h_full()
-                        .border_l_1()
-                        .border_color(theme.colors.border),
+                    hairline(theme.colors.border)
+                        .debug_selector(move || format!("column-tree-guide-{name}-{level}")),
                 )
         }))
+}
+
+/// A vertical line one pixel wide, on whole device pixels: one that straddles
+/// two can vanish.
+fn hairline(color: Hsla) -> Div {
+    div().w(px(1.)).h_full().child(
+        canvas(
+            |_, _, _| {},
+            move |bounds, _, window, _| {
+                let line = Bounds {
+                    origin: point(snap(bounds.left(), window.scale_factor()), bounds.top()),
+                    size: size(px(1.), bounds.size.height),
+                };
+                window.paint_quad(fill(line, color));
+            },
+        )
+        .size_full(),
+    )
+}
+
+/// The whole device pixel at or before `at`.
+fn snap(at: Pixels, scale: f32) -> Pixels {
+    (at * scale).floor() / scale
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lines_land_on_device_pixels() {
+        assert_eq!(snap(px(12.7), 1.), px(12.));
+        assert_eq!(snap(px(12.7), 2.), px(12.5));
+        assert_eq!(snap(px(12.), 1.5), px(12.));
+    }
 }
