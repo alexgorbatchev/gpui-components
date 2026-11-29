@@ -12,7 +12,7 @@ Components for [GPUI](https://www.gpui.rs) that extend [Ely](https://elygpui.com
 ## How It Works
 
 1. Pass the rows that are visible, depth first, each with a key, a depth and whether it is open.
-2. Draw each label and cell from a row number, and answer presses with `on_select` and `on_toggle`.
+2. Draw each label and cell from a row number, and answer presses with `on_select`, `on_toggle` and, for a menu, `on_secondary`.
 3. Change your state and render again.
 
 ## How it Really Works
@@ -64,7 +64,7 @@ fn files(open: bool) -> impl IntoElement {
 
 | Export | Description |
 | :--- | :--- |
-| `ColumnTree` | The tree. `new(id, rows)`, then `title`, `columns`, `label`, `cell`, `leading`, `selected`, `row_height`, `track_scroll`, `track_focus`, `on_select`, `on_toggle`, `on_activate`, and any GPUI style |
+| `ColumnTree` | The tree. `new(id, rows)`, then `title`, `columns`, `label`, `cell`, `leading`, `selected`, `row_height`, `track_scroll`, `track_focus`, `on_select`, `on_toggle`, `on_activate`, `on_secondary`, and any GPUI style |
 | `TreeRow` | One visible row: `leaf(key, name, depth)` or `branch(key, name, depth, open)` |
 | `Column` | A column: `new(title, width)`, `align`, and any GPUI style for its title |
 | `Align` | `Start` or `End` |

@@ -14,6 +14,7 @@ enum Heard {
     Select(usize),
     Toggle(usize, bool),
     Activate(usize),
+    Secondary(usize, Point<Pixels>),
 }
 
 /// An owner with a fixed set of rows, which notes what it hears.
@@ -29,8 +30,12 @@ struct Owner {
 impl Render for Owner {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let hear = |heard: &Rc<RefCell<Vec<Heard>>>| heard.clone();
-        let (selects, toggles, activates) =
-            (hear(&self.heard), hear(&self.heard), hear(&self.heard));
+        let (selects, toggles, activates, secondaries) = (
+            hear(&self.heard),
+            hear(&self.heard),
+            hear(&self.heard),
+            hear(&self.heard),
+        );
         let owner = cx.entity();
         let tree = ColumnTree::new("tree", self.rows.clone())
             .selected(self.selected)
@@ -46,6 +51,11 @@ impl Render for Owner {
             })
             .on_toggle(move |at, open, _, _| toggles.borrow_mut().push(Heard::Toggle(at, open)))
             .on_activate(move |at, _, _| activates.borrow_mut().push(Heard::Activate(at)))
+            .on_secondary(move |at, position, _, _| {
+                secondaries
+                    .borrow_mut()
+                    .push(Heard::Secondary(at, position))
+            })
             .size_full();
         if !self.decorated {
             return tree;
@@ -133,6 +143,18 @@ fn press(selector: &str, times: usize, cx: &mut VisualTestContext) {
             click_count,
             ..Default::default()
         });
+    }
+}
+
+#[gpui::test]
+fn a_secondary_press_names_its_row_and_place(cx: &mut TestAppContext) {
+    let (heard, _, cx) = open(sample(), false, cx);
+    // Chevrons and labels are the row's too.
+    for (at, selector) in [(2, "column-tree-row-c"), (1, "column-tree-chevron-b")] {
+        let position = drawn(selector, cx).expect(selector).center();
+        cx.simulate_mouse_down(position, MouseButton::Right, Modifiers::none());
+        cx.simulate_mouse_up(position, MouseButton::Right, Modifiers::none());
+        assert_eq!(heard.take(), [Heard::Secondary(at, position)]);
     }
 }
 

@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use ely_core::theme::{ActiveTheme as _, ControlSize, TextSize};
 use gpui::{
-    AnyElement, App, Div, ElementId, FocusHandle, IntoElement, Pixels, RenderOnce, Role,
+    AnyElement, App, Div, ElementId, FocusHandle, IntoElement, Pixels, Point, RenderOnce, Role,
     ScrollStrategy, SharedString, StyleRefinement, UniformListScrollHandle, Window, div,
     prelude::*, uniform_list,
 };
@@ -18,6 +18,7 @@ use self::keys::Move;
 type Content = Rc<dyn Fn(usize, &mut Window, &mut App) -> AnyElement>;
 type Cells = Rc<dyn Fn(usize, usize, &mut Window, &mut App) -> AnyElement>;
 type OnRow = Rc<dyn Fn(usize, &mut Window, &mut App)>;
+type OnSecondary = Rc<dyn Fn(usize, Point<Pixels>, &mut Window, &mut App)>;
 type OnToggle = Rc<dyn Fn(usize, bool, &mut Window, &mut App)>;
 
 /// One visible row of a [`ColumnTree`].
@@ -157,6 +158,7 @@ pub struct ColumnTree {
     on_select: Option<OnRow>,
     on_toggle: Option<OnToggle>,
     on_activate: Option<OnRow>,
+    on_secondary: Option<OnSecondary>,
 }
 
 impl ColumnTree {
@@ -178,6 +180,7 @@ impl ColumnTree {
             on_select: None,
             on_toggle: None,
             on_activate: None,
+            on_secondary: None,
         }
     }
 
@@ -272,6 +275,16 @@ impl ColumnTree {
         self.on_activate = Some(Rc::new(handler));
         self
     }
+
+    /// Gets a row pressed with the secondary button, and where in the window,
+    /// as for a menu. It does not select the row.
+    pub fn on_secondary(
+        mut self,
+        handler: impl Fn(usize, Point<Pixels>, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_secondary = Some(Rc::new(handler));
+        self
+    }
 }
 
 impl Styled for ColumnTree {
@@ -320,6 +333,7 @@ impl RenderOnce for ColumnTree {
             select: select.clone(),
             toggle: toggle.clone(),
             activate: activate.clone(),
+            secondary: self.on_secondary,
         };
         let list = uniform_list(
             (self.id.clone(), "rows"),

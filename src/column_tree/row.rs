@@ -5,9 +5,11 @@ use ely_core::{
     theme::{ActiveTheme as _, Radius},
     typography::Ellipsis,
 };
-use gpui::{AnyElement, App, ElementId, IntoElement, Pixels, Role, Window, div, prelude::*};
+use gpui::{
+    AnyElement, App, ElementId, IntoElement, MouseButton, Pixels, Role, Window, div, prelude::*,
+};
 
-use super::{Cells, Column, Content, OnRow, OnToggle, TreeRow, lines};
+use super::{Cells, Column, Content, OnRow, OnSecondary, OnToggle, TreeRow, lines};
 
 /// What drawing rows needs, shared by every range the list asks for.
 pub(super) struct Rows {
@@ -22,6 +24,7 @@ pub(super) struct Rows {
     pub select: OnRow,
     pub toggle: OnToggle,
     pub activate: OnRow,
+    pub secondary: Option<OnSecondary>,
 }
 
 impl Rows {
@@ -87,6 +90,12 @@ impl Rows {
                 } else {
                     select(at, window, cx);
                 }
+            })
+            .when_some(self.secondary.clone(), |row, secondary| {
+                row.on_mouse_down(MouseButton::Right, move |event, window, cx| {
+                    cx.stop_propagation();
+                    secondary(at, event.position, window, cx);
+                })
             })
             .into_any_element()
     }
