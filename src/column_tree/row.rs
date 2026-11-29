@@ -9,7 +9,7 @@ use gpui::{
     AnyElement, App, ElementId, IntoElement, MouseButton, Pixels, Role, Window, div, prelude::*,
 };
 
-use super::{Cells, Column, Content, OnRow, OnSecondary, OnToggle, TreeRow, lines};
+use super::{Cells, Chosen, Column, Content, OnRow, OnSecondary, OnToggle, TreeRow, lines};
 
 /// What drawing rows needs, shared by every range the list asks for.
 pub(super) struct Rows {
@@ -20,6 +20,7 @@ pub(super) struct Rows {
     pub cell: Option<Cells>,
     pub leading: Option<(Pixels, Content)>,
     pub selected: Option<usize>,
+    pub also_selected: Option<Chosen>,
     pub height: Pixels,
     pub select: OnRow,
     pub toggle: OnToggle,
@@ -47,11 +48,12 @@ impl Rows {
                 column.sized().children(cell)
             })
             .collect();
-        let selected = self.selected == Some(at);
+        let also = self.also_selected.as_ref();
+        let selected = self.selected == Some(at) || also.is_some_and(|chosen| chosen(at));
         let theme = cx.theme();
         let colors = &theme.colors;
         let (select, activate) = (self.select.clone(), self.activate.clone());
-        let name = row.key.clone();
+        let (name, chosen) = (row.key.clone(), row.key.clone());
         div()
             .id((self.id.clone(), format!("row-{}", row.key)))
             .debug_selector(move || format!("column-tree-row-{name}"))
@@ -81,7 +83,16 @@ impl Rows {
                     .px_2()
                     .child(guides(&self.rows, at, cx))
                     .child(self.chevron(at, cx))
-                    .child(div().flex_1().min_w_0().overflow_hidden().child(label)),
+                    .child(
+                        div()
+                            .when(selected, |label| {
+                                label.debug_selector(move || format!("column-tree-chosen-{chosen}"))
+                            })
+                            .flex_1()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .child(label),
+                    ),
             )
             .children(cells)
             .on_click(move |event, window, cx| {

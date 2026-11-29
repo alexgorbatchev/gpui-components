@@ -21,6 +21,7 @@ enum Heard {
 struct Owner {
     rows: Vec<TreeRow>,
     selected: Option<usize>,
+    also: Vec<usize>,
     scroll: UniformListScrollHandle,
     focus: FocusHandle,
     decorated: bool,
@@ -36,9 +37,10 @@ impl Render for Owner {
             hear(&self.heard),
             hear(&self.heard),
         );
-        let owner = cx.entity();
+        let (owner, also) = (cx.entity(), self.also.clone());
         let tree = ColumnTree::new("tree", self.rows.clone())
             .selected(self.selected)
+            .also_selected(move |at| also.contains(&at))
             .row_height(HEIGHT)
             .track_focus(&self.focus)
             .track_scroll(&self.scroll)
@@ -99,6 +101,7 @@ fn open(
     let (owner, cx) = cx.add_window_view(|_, cx| Owner {
         rows,
         selected: None,
+        also: Vec::new(),
         scroll: UniformListScrollHandle::new(),
         focus: cx.focus_handle(),
         decorated,
@@ -156,6 +159,27 @@ fn a_secondary_press_names_its_row_and_place(cx: &mut TestAppContext) {
         cx.simulate_mouse_up(position, MouseButton::Right, Modifiers::none());
         assert_eq!(heard.take(), [Heard::Secondary(at, position)]);
     }
+}
+
+#[gpui::test]
+fn several_rows_can_be_chosen(cx: &mut TestAppContext) {
+    let (_, owner, cx) = open(sample(), false, cx);
+    let chosen = |cx: &mut VisualTestContext| {
+        ["a", "b", "c", "d"].map(|key| drawn(&format!("column-tree-chosen-{key}"), cx).is_some())
+    };
+    assert_eq!(chosen(cx), [false; 4]);
+    owner.update(cx, |owner, cx| {
+        owner.selected = Some(0);
+        owner.also = vec![2, 3];
+        cx.notify();
+    });
+    cx.run_until_parked();
+    assert_eq!(chosen(cx), [true, false, true, true]);
+    // The keyboard moves from the one row.
+    let focus = owner.read_with(cx, |owner, _| owner.focus.clone());
+    cx.update(|window, cx| window.focus(&focus, cx));
+    cx.simulate_keystrokes("down");
+    assert_eq!(owner.read_with(cx, |owner, _| owner.selected), Some(1));
 }
 
 #[gpui::test]

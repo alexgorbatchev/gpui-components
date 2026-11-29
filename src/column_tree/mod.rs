@@ -19,6 +19,7 @@ type Content = Rc<dyn Fn(usize, &mut Window, &mut App) -> AnyElement>;
 type Cells = Rc<dyn Fn(usize, usize, &mut Window, &mut App) -> AnyElement>;
 type OnRow = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 type OnSecondary = Rc<dyn Fn(usize, Point<Pixels>, &mut Window, &mut App)>;
+type Chosen = Rc<dyn Fn(usize) -> bool>;
 type OnToggle = Rc<dyn Fn(usize, bool, &mut Window, &mut App)>;
 
 /// One visible row of a [`ColumnTree`].
@@ -152,6 +153,7 @@ pub struct ColumnTree {
     cell: Option<Cells>,
     leading: Option<(Pixels, Content)>,
     selected: Option<usize>,
+    also_selected: Option<Chosen>,
     row_height: Option<Pixels>,
     scroll: Option<UniformListScrollHandle>,
     focus: Option<FocusHandle>,
@@ -174,6 +176,7 @@ impl ColumnTree {
             cell: None,
             leading: None,
             selected: None,
+            also_selected: None,
             row_height: None,
             scroll: None,
             focus: None,
@@ -232,6 +235,13 @@ impl ColumnTree {
         self
     }
 
+    /// Whether a row is chosen along with [`Self::selected`], which the keyboard
+    /// moves from.
+    pub fn also_selected(mut self, chosen: impl Fn(usize) -> bool + 'static) -> Self {
+        self.also_selected = Some(Rc::new(chosen));
+        self
+    }
+
     /// How tall the header and each row are; the theme's control height unless
     /// set.
     pub fn row_height(mut self, height: impl Into<Pixels>) -> Self {
@@ -254,7 +264,8 @@ impl ColumnTree {
         self
     }
 
-    /// Gets a row that was pressed or that the keyboard moved to.
+    /// Gets a row that was pressed or that the keyboard moved to. The window's
+    /// modifiers tell a press that extends what is chosen.
     pub fn on_select(mut self, handler: impl Fn(usize, &mut Window, &mut App) + 'static) -> Self {
         self.on_select = Some(Rc::new(handler));
         self
@@ -329,6 +340,7 @@ impl RenderOnce for ColumnTree {
             cell: self.cell,
             leading: self.leading,
             selected: self.selected,
+            also_selected: self.also_selected,
             height,
             select: select.clone(),
             toggle: toggle.clone(),

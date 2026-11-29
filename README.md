@@ -7,7 +7,7 @@ Components for [GPUI](https://www.gpui.rs) that extend [Ely](https://elygpui.com
 ## What It Does
 
 - Adds components Ely does not have, in Ely's theme, density and fonts.
-- Provides `ColumnTree`, a tree with columns. Its owner keeps what is open and selected.
+- Provides `ColumnTree`, a tree with columns. Its owner keeps what is open and selected, one row or several.
 
 ## How It Works
 
@@ -64,7 +64,7 @@ fn files(open: bool) -> impl IntoElement {
 
 | Export | Description |
 | :--- | :--- |
-| `ColumnTree` | The tree. `new(id, rows)`, then `title`, `columns`, `label`, `cell`, `leading`, `selected`, `row_height`, `track_scroll`, `track_focus`, `on_select`, `on_toggle`, `on_activate`, `on_secondary`, and any GPUI style |
+| `ColumnTree` | The tree. `new(id, rows)`, then `title`, `columns`, `label`, `cell`, `leading`, `selected`, `also_selected`, `row_height`, `track_scroll`, `track_focus`, `on_select`, `on_toggle`, `on_activate`, `on_secondary`, and any GPUI style |
 | `TreeRow` | One visible row: `leaf(key, name, depth)` or `branch(key, name, depth, open)` |
 | `Column` | A column: `new(title, width)`, `align`, and any GPUI style for its title |
 | `Align` | `Start` or `End` |
