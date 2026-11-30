@@ -27,6 +27,7 @@ struct Owner {
     focus: FocusHandle,
     decorated: bool,
     heard: Rc<RefCell<Vec<Heard>>>,
+    hovered: Rc<RefCell<Vec<(usize, bool)>>>,
 }
 
 impl Render for Owner {
@@ -60,6 +61,7 @@ impl Render for Owner {
                     .push(Heard::Secondary(at, position))
             })
             .size_full();
+        let hovers = self.hovered.clone();
         if !self.decorated {
             return tree;
         }
@@ -76,6 +78,11 @@ impl Render for Owner {
                     .debug_selector(move || format!("label-{at}"))
                     .child(format!("row {at}"))
                     .into_any_element()
+            })
+            .on_hover(move |at, over, _, _| hovers.borrow_mut().push((at, over)))
+            .behind(|at, _, _| {
+                let fill = div().debug_selector(move || format!("behind-{at}"));
+                (at == 1).then(|| fill.size_full().into_any_element())
             })
             .above(OVER, |at, _, _| {
                 let line = div().debug_selector(move || format!("above-{at}"));
@@ -111,6 +118,7 @@ fn open(
         focus: cx.focus_handle(),
         decorated,
         heard: notes,
+        hovered: Rc::default(),
     });
     cx.simulate_resize(size(px(400.), px(200.)));
     cx.run_until_parked();
@@ -310,7 +318,6 @@ fn columns_line_up_and_the_tree_takes_the_rest(cx: &mut TestAppContext) {
     assert_eq!(kind.left(), px(300.), "at the column's start");
     assert_eq!(number.right(), px(400.), "at the column's end");
     assert_eq!(drawn("cell-2-0", cx).unwrap().left(), kind.left());
-    assert_eq!(Column::new("Kind", px(60.)).width(), px(60.));
     assert!(drawn("leading", cx).is_some());
     let label = drawn("label-1", cx).unwrap();
     let chevron = drawn("column-tree-chevron-b", cx).unwrap();
@@ -337,6 +344,35 @@ fn what_is_above_a_row_lies_across_its_top_edge(cx: &mut TestAppContext) {
     let row_again = point(above.center().x, row.top() + px(2.));
     cx.simulate_click(row_again, Modifiers::none());
     assert_eq!(heard.take(), [Heard::Select(2)], "the press is the row's");
+}
+
+#[gpui::test]
+fn what_is_behind_a_row_fills_it(cx: &mut TestAppContext) {
+    let (heard, _, cx) = open(sample(), true, cx);
+    let row = drawn("column-tree-row-b", cx).unwrap();
+    assert_eq!(drawn("behind-1", cx), Some(row));
+    assert!(drawn("behind-0", cx).is_none());
+    press("behind-1", 1, cx);
+    assert_eq!(heard.take().last(), Some(&Heard::Select(1)));
+}
+
+#[gpui::test]
+fn the_pointer_is_told_over_rows(cx: &mut TestAppContext) {
+    let (_, owner, cx) = open(sample(), true, cx);
+    let hovered = owner.read_with(cx, |owner, _| owner.hovered.clone());
+    let mut hover = |selector: &str| {
+        let at = drawn(selector, cx).expect(selector).center();
+        cx.simulate_mouse_move(at, None, Modifiers::none());
+        hovered.take()
+    };
+    assert_eq!(hover("column-tree-row-a"), [(0, true)]);
+    assert!(hover("label-0").is_empty(), "still in the row");
+    let mut moved = hover("column-tree-row-b");
+    moved.sort_by_key(|(_, over)| *over);
+    assert_eq!(moved, [(0, false), (1, true)]);
+    let outside = point(px(200.), px(195.));
+    cx.simulate_mouse_move(outside, None, Modifiers::none());
+    assert_eq!(hovered.take(), [(1, false)]);
 }
 
 #[gpui::test]

@@ -64,9 +64,9 @@ fn files(open: bool) -> impl IntoElement {
 
 | Export | Description |
 | :--- | :--- |
-| `ColumnTree` | The tree. `new(id, rows)`, then `title`, `columns`, `label`, `cell`, `leading`, `above`, `selected`, `also_selected`, `row_height`, `track_scroll`, `track_focus`, `on_select`, `on_toggle`, `on_activate`, `on_secondary`, and any GPUI style |
+| `ColumnTree` | The tree. `new(id, rows)`, then `title`, `columns`, `label`, `cell`, `leading`, `above`, `behind`, `selected`, `also_selected`, `row_height`, `track_scroll`, `track_focus`, `on_select`, `on_toggle`, `on_activate`, `on_secondary`, `on_hover`, and any GPUI style |
 | `TreeRow` | One visible row: `leaf(key, name, depth)` or `branch(key, name, depth, open)` |
-| `Column` | A column: `new(title, width)`, `width`, `align`, and any GPUI style for its title |
+| `Column` | A column: `new(title, width)`, `align`, and any GPUI style for its title |
 | `Align` | `Start` or `End` |
 
 ## Compatibility

@@ -21,6 +21,7 @@ type Cells = Rc<dyn Fn(usize, usize, &mut Window, &mut App) -> AnyElement>;
 type OnRow = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 type OnSecondary = Rc<dyn Fn(usize, Point<Pixels>, &mut Window, &mut App)>;
 type Chosen = Rc<dyn Fn(usize) -> bool>;
+type OnHover = Rc<dyn Fn(usize, bool, &mut Window, &mut App)>;
 type OnToggle = Rc<dyn Fn(usize, bool, &mut Window, &mut App)>;
 
 /// One visible row of a [`ColumnTree`].
@@ -89,11 +90,6 @@ impl Column {
         }
     }
 
-    /// How wide it is.
-    pub fn width(&self) -> Pixels {
-        self.width
-    }
-
     /// Where its title and cells sit.
     pub fn align(mut self, align: Align) -> Self {
         self.align = align;
@@ -159,6 +155,7 @@ pub struct ColumnTree {
     cell: Option<Cells>,
     leading: Option<(Pixels, Content)>,
     above: Option<(Pixels, Above)>,
+    behind: Option<Above>,
     selected: Option<usize>,
     also_selected: Option<Chosen>,
     row_height: Option<Pixels>,
@@ -168,6 +165,7 @@ pub struct ColumnTree {
     on_toggle: Option<OnToggle>,
     on_activate: Option<OnRow>,
     on_secondary: Option<OnSecondary>,
+    on_hover: Option<OnHover>,
 }
 
 impl ColumnTree {
@@ -183,6 +181,7 @@ impl ColumnTree {
             cell: None,
             leading: None,
             above: None,
+            behind: None,
             selected: None,
             also_selected: None,
             row_height: None,
@@ -192,6 +191,7 @@ impl ColumnTree {
             on_toggle: None,
             on_activate: None,
             on_secondary: None,
+            on_hover: None,
         }
     }
 
@@ -247,6 +247,16 @@ impl ColumnTree {
         above: impl Fn(usize, &mut Window, &mut App) -> Option<AnyElement> + 'static,
     ) -> Self {
         self.above = Some((over.into(), Rc::new(above)));
+        self
+    }
+
+    /// Draws something behind what some rows hold, as large as the row and over
+    /// its own fill.
+    pub fn behind(
+        mut self,
+        behind: impl Fn(usize, &mut Window, &mut App) -> Option<AnyElement> + 'static,
+    ) -> Self {
+        self.behind = Some(Rc::new(behind));
         self
     }
 
@@ -319,6 +329,18 @@ impl ColumnTree {
     }
 }
 
+impl ColumnTree {
+    /// Gets a row the pointer comes over, with `true`, or leaves. A row left for
+    /// another one may be told after that one.
+    pub fn on_hover(
+        mut self,
+        handler: impl Fn(usize, bool, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_hover = Some(Rc::new(handler));
+        self
+    }
+}
+
 impl Styled for ColumnTree {
     fn style(&mut self) -> &mut StyleRefinement {
         self.base.style()
@@ -363,6 +385,7 @@ impl RenderOnce for ColumnTree {
             cell: self.cell,
             leading: self.leading,
             above: self.above,
+            behind: self.behind,
             selected: self.selected,
             also_selected: self.also_selected,
             height,
@@ -370,6 +393,7 @@ impl RenderOnce for ColumnTree {
             toggle: toggle.clone(),
             activate: activate.clone(),
             secondary: self.on_secondary,
+            hover: self.on_hover,
         };
         let list = uniform_list(
             (self.id.clone(), "rows"),

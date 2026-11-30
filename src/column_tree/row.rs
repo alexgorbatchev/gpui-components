@@ -9,7 +9,9 @@ use gpui::{
     AnyElement, App, ElementId, IntoElement, MouseButton, Pixels, Role, Window, div, prelude::*,
 };
 
-use super::{Above, Cells, Chosen, Column, Content, OnRow, OnSecondary, OnToggle, TreeRow, lines};
+use super::{
+    Above, Cells, Chosen, Column, Content, OnHover, OnRow, OnSecondary, OnToggle, TreeRow, lines,
+};
 
 /// What drawing rows needs, shared by every range the list asks for.
 pub(super) struct Rows {
@@ -20,6 +22,7 @@ pub(super) struct Rows {
     pub cell: Option<Cells>,
     pub leading: Option<(Pixels, Content)>,
     pub above: Option<(Pixels, Above)>,
+    pub behind: Option<Above>,
     pub selected: Option<usize>,
     pub also_selected: Option<Chosen>,
     pub height: Pixels,
@@ -27,6 +30,7 @@ pub(super) struct Rows {
     pub toggle: OnToggle,
     pub activate: OnRow,
     pub secondary: Option<OnSecondary>,
+    pub hover: Option<OnHover>,
 }
 
 impl Rows {
@@ -39,6 +43,10 @@ impl Rows {
         let above = self.above.as_ref().and_then(|(over, above)| {
             let place = div().absolute().top(-*over).left_0().w_full();
             Some(place.child(above(at, window, cx)?))
+        });
+        let behind = self.behind.as_ref().and_then(|behind| {
+            let place = div().absolute().inset_0();
+            Some(place.child(behind(at, window, cx)?))
         });
         let label = match &self.label {
             Some(label) => label(at, window, cx),
@@ -76,6 +84,7 @@ impl Rows {
             .text_color(colors.fg)
             .when(selected, |row| row.bg(colors.active))
             .when(!selected, |row| row.hover(|style| style.bg(colors.hover)))
+            .children(behind)
             .children(leading)
             .child(
                 div()
@@ -108,6 +117,9 @@ impl Rows {
                 } else {
                     select(at, window, cx);
                 }
+            })
+            .when_some(self.hover.clone(), |row, hover| {
+                row.on_hover(move |over, window, cx| hover(at, *over, window, cx))
             })
             .when_some(self.secondary.clone(), |row, secondary| {
                 row.on_mouse_down(MouseButton::Right, move |event, window, cx| {
