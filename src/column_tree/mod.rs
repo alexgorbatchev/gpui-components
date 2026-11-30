@@ -191,6 +191,7 @@ pub struct ColumnTree {
     on_select: Option<OnRow>,
     on_toggle: Option<OnToggle>,
     on_activate: Option<OnRow>,
+    activates_branches: bool,
     on_secondary: Option<OnSecondary>,
     on_hover: Option<OnHover>,
 }
@@ -217,6 +218,7 @@ impl ColumnTree {
             on_select: None,
             on_toggle: None,
             on_activate: None,
+            activates_branches: false,
             on_secondary: None,
             on_hover: None,
         }
@@ -349,6 +351,13 @@ impl ColumnTree {
         self
     }
 
+    /// Whether a branch pressed twice is activated as a leaf is, rather than opened or
+    /// closed, which its chevron still does.
+    pub fn activates_branches(mut self, activates: bool) -> Self {
+        self.activates_branches = activates;
+        self
+    }
+
     /// Gets a row pressed with the secondary button, and where in the window,
     /// as for a menu. It does not select the row.
     pub fn on_secondary(
@@ -404,11 +413,11 @@ impl RenderOnce for ColumnTree {
         let select: OnRow = self.on_select.unwrap_or_else(|| Rc::new(|_, _, _| {}));
         let activate: OnRow = {
             let (rows, toggle) = (self.rows.clone(), toggle.clone());
-            let on_activate = self.on_activate;
+            let (on_activate, branches) = (self.on_activate, self.activates_branches);
             Rc::new(move |at, window, cx| match (rows[at].open, &on_activate) {
-                (Some(open), _) => toggle(at, !open, window, cx),
-                (None, Some(on_activate)) => on_activate(at, window, cx),
-                (None, None) => {}
+                (Some(open), _) if !branches => toggle(at, !open, window, cx),
+                (_, Some(on_activate)) => on_activate(at, window, cx),
+                (_, None) => {}
             })
         };
         let drawn = row::Rows {

@@ -27,6 +27,7 @@ struct Owner {
     scroll: UniformListScrollHandle,
     focus: FocusHandle,
     decorated: bool,
+    activates: bool,
     heard: Rc<RefCell<Vec<Heard>>>,
     hovered: Rc<RefCell<Vec<(usize, bool)>>>,
 }
@@ -55,6 +56,7 @@ impl Render for Owner {
                 });
             })
             .on_toggle(move |at, open, _, _| toggles.borrow_mut().push(Heard::Toggle(at, open)))
+            .activates_branches(self.activates)
             .on_activate(move |at, _, _| activates.borrow_mut().push(Heard::Activate(at)))
             .on_secondary(move |at, position, _, _| {
                 secondaries
@@ -132,6 +134,7 @@ fn open(
         scroll: UniformListScrollHandle::new(),
         focus: cx.focus_handle(),
         decorated,
+        activates: false,
         heard: notes,
         hovered: Rc::default(),
     });
@@ -253,6 +256,20 @@ fn presses_select_toggle_and_activate(cx: &mut TestAppContext) {
     hears("column-tree-chevron-b", 1, &[Heard::Toggle(1, true)], cx);
     // A leaf's empty chevron space is part of its row.
     hears("column-tree-chevron-d", 1, &[Heard::Select(3)], cx);
+}
+
+#[gpui::test]
+fn branches_are_activated_where_that_is_wanted(cx: &mut TestAppContext) {
+    let (heard, owner, cx) = open(sample(), false, cx);
+    owner.update(cx, |owner, cx| {
+        owner.activates = true;
+        cx.notify();
+    });
+    cx.run_until_parked();
+    press("column-tree-row-b", 2, cx);
+    assert_eq!(heard.take(), [Heard::Select(1), Heard::Activate(1)]);
+    press("column-tree-chevron-b", 1, cx);
+    assert_eq!(heard.take(), [Heard::Toggle(1, true)]);
 }
 
 #[gpui::test]
