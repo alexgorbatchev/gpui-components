@@ -5,7 +5,7 @@ mod sections;
 #[cfg(test)]
 mod tests;
 
-use std::rc::Rc;
+use std::{fmt, rc::Rc};
 
 use ely_core::theme::{ActiveTheme as _, ControlSize, TextSize};
 use gpui::{
@@ -24,6 +24,7 @@ pub use self::sections::Sections;
 type Content = Rc<dyn Fn(usize, &mut Window, &mut App) -> AnyElement>;
 type Behind = Rc<dyn Fn(usize, &mut Window, &mut App) -> Option<AnyElement>>;
 type Cells = Rc<dyn Fn(usize, usize, &mut Window, &mut App) -> AnyElement>;
+type Head = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 type OnRow = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 type OnSecondary = Rc<dyn Fn(usize, Point<Pixels>, &mut Window, &mut App)>;
 type Chosen = Rc<dyn Fn(usize) -> bool>;
@@ -77,9 +78,10 @@ pub enum Align {
 }
 
 /// A column of fixed width. Its style applies to its title.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Column {
     title: SharedString,
+    head: Option<Head>,
     width: Pixels,
     align: Align,
     style: StyleRefinement,
@@ -90,10 +92,17 @@ impl Column {
     pub fn new(title: impl Into<SharedString>, width: impl Into<Pixels>) -> Self {
         Self {
             title: title.into(),
+            head: None,
             width: width.into(),
             align: Align::Start,
             style: StyleRefinement::default(),
         }
+    }
+
+    /// Draws what stands for its title, such as a button that sorts by it.
+    pub fn head(mut self, head: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) -> Self {
+        self.head = Some(Rc::new(head));
+        self
     }
 
     /// Where its title and cells sit.
@@ -112,6 +121,18 @@ impl Column {
             .h_full()
             .overflow_hidden()
             .when(self.align == Align::End, |cell| cell.justify_end())
+    }
+}
+
+impl fmt::Debug for Column {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Column")
+            .field("title", &self.title)
+            .field("head", &self.head.is_some())
+            .field("width", &self.width)
+            .field("align", &self.align)
+            .field("style", &self.style)
+            .finish()
     }
 }
 
@@ -378,7 +399,7 @@ impl RenderOnce for ColumnTree {
         let bar = held.as_ref().map_or(Pixels::ZERO, |(bar, _)| *bar);
         let header = self
             .title
-            .map(|title| header(title, leading, &self.columns, height));
+            .map(|title| header(title, leading, &self.columns, height, window, cx));
         let toggle: OnToggle = self.on_toggle.unwrap_or_else(|| Rc::new(|_, _, _, _| {}));
         let select: OnRow = self.on_select.unwrap_or_else(|| Rc::new(|_, _, _| {}));
         let activate: OnRow = {
@@ -474,7 +495,14 @@ fn page(scroll: &UniformListScrollHandle, bar: Pixels, height: Pixels) -> usize 
 }
 
 /// The titles, over the columns they name.
-fn header(title: Div, leading: Option<Pixels>, columns: &[Column], height: Pixels) -> Div {
+fn header(
+    title: Div,
+    leading: Option<Pixels>,
+    columns: &[Column],
+    height: Pixels,
+    window: &mut Window,
+    cx: &mut App,
+) -> Div {
     div()
         .flex()
         .flex_none()
@@ -491,7 +519,10 @@ fn header(title: Div, leading: Option<Pixels>, columns: &[Column], height: Pixel
                 .child(title.truncate()),
         )
         .children(columns.iter().map(|column| {
-            let mut title = div().child(column.title.clone());
+            let mut title = match &column.head {
+                Some(head) => div().child(head(window, cx)),
+                None => div().child(column.title.clone()),
+            };
             *title.style() = column.style.clone();
             column.sized().child(title)
         }))

@@ -69,7 +69,13 @@ impl Render for Owner {
         tree.title("Name", |title| title)
             .columns([
                 Column::new("Kind", px(60.)),
-                Column::new("Size", px(40.)).align(Align::End).opacity(0.5),
+                Column::new("Size", px(40.))
+                    .align(Align::End)
+                    .opacity(0.5)
+                    .head(|_, _| {
+                        let head = div().debug_selector(|| "head".into());
+                        head.size(px(20.)).into_any_element()
+                    }),
             ])
             .leading(px(30.), |_, _, _| {
                 div().debug_selector(|| "leading".into()).into_any_element()
@@ -327,6 +333,11 @@ fn columns_line_up_and_the_tree_takes_the_rest(cx: &mut TestAppContext) {
     assert_eq!(kind.left(), px(300.), "at the column's start");
     assert_eq!(number.right(), px(400.), "at the column's end");
     assert_eq!(drawn("cell-2-0", cx).unwrap().left(), kind.left());
+    let head = drawn("head", cx).expect("it stands for the title");
+    assert_eq!(
+        (head.right(), head.top()),
+        (px(400.), (HEIGHT - px(20.)) / 2.)
+    );
     assert!(drawn("leading", cx).is_some());
     let label = drawn("label-1", cx).unwrap();
     let chevron = drawn("column-tree-chevron-b", cx).unwrap();
@@ -472,4 +483,14 @@ fn a_tree_needs_nothing_but_rows(cx: &mut TestAppContext) {
     press("column-tree-chevron-a", 1, cx);
     let row = drawn("column-tree-row-a", cx).unwrap();
     assert!(row.size.height > px(0.), "the theme's height");
+}
+
+#[test]
+fn a_column_tells_what_it_is() {
+    let column = Column::new("Size", px(40.)).head(|_, _| div().into_any_element());
+    let told = format!("{column:?}");
+    assert!(
+        told.contains("Size") && told.contains("head: true"),
+        "{told}"
+    );
 }
