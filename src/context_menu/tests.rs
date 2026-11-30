@@ -1,6 +1,9 @@
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
-use ely_core::primitives::{FocusScope, IconName};
+use ely_core::{
+    primitives::{FocusScope, IconName},
+    theme::Theme,
+};
 use gpui::{
     Context, Element as _, FocusHandle, KeyUpEvent, Keystroke, Modifiers, Render, Role,
     TestAppContext, VisualTestContext, accesskit::Node, point, px, size,
@@ -143,6 +146,13 @@ impl Desk<'_> {
 
     fn heard(&mut self) -> Vec<&'static str> {
         self.heard.take()
+    }
+
+    /// Lets panels slide into place, which takes real time.
+    fn slide(&mut self) {
+        let time = self.cx.update(|_, cx| motion::duration(motion::FAST, cx));
+        std::thread::sleep(time);
+        self.settle();
     }
 
     /// Opens a submenu by resting on its row.
@@ -374,9 +384,12 @@ fn a_submenu_opens_after_the_pointer_rests(cx: &mut TestAppContext) {
     assert!(!desk.shows("Name"), "on a disabled row");
     desk.rest_on("Copy");
     assert!(desk.shows("Name"));
+    desk.slide();
     let name = desk.row("Name");
     let panel = desk.find("menu-panel-1").expect("the submenu");
-    assert!(panel.left() >= copy.right() - px(4.) && name.left() > copy.right());
+    let parent = desk.find("menu-panel-0").expect("the menu");
+    assert_eq!(panel.left(), parent.right() + GAP, "beside its border");
+    assert_eq!(name.top(), copy.top(), "in line with the row");
     desk.click("Path");
     assert_eq!(desk.heard(), ["Path"]);
 }
@@ -415,10 +428,38 @@ fn a_submenu_without_room_opens_on_the_left(cx: &mut TestAppContext) {
     let mut desk = desk_with(menu, false, 700., cx);
     desk.open(690., 80.);
     desk.rest_on("Kill");
+    desk.slide();
     let parent = desk.find("menu-panel-0").expect("the menu");
     let sub = desk.find("menu-panel-1").expect("the submenu");
-    let kill = desk.row("Kill");
-    assert!(sub.right() <= kill.left() + px(5.), "{sub:?} {parent:?}");
+    assert_eq!(sub.right(), parent.left() - GAP, "beside its border");
+    assert_eq!(desk.row("Terminate").top(), desk.row("Kill").top());
+}
+
+#[gpui::test]
+fn a_submenu_never_covers_its_menu_where_a_side_has_room(cx: &mut TestAppContext) {
+    let mut desk = desk_with(menu, false, 700., cx);
+    desk.cx
+        .update(|_, cx| Theme::update(cx, |theme| theme.reduced_motion = true));
+    for x in (200..500).step_by(3) {
+        desk.open(x as f32, 80.);
+        desk.rest_on("Kill");
+        desk.slide();
+        let parent = desk.find("menu-panel-0").expect("the menu");
+        let sub = desk.find("menu-panel-1").expect("the submenu");
+        assert!(!parent.intersects(&sub), "{x}: {parent:?} {sub:?}");
+        desk.type_keys("escape escape");
+    }
+}
+
+#[gpui::test]
+fn panels_keep_clear_of_the_edge_of_the_window(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    desk.open(60., 579.);
+    desk.rest_on("Kill");
+    for panel in ["menu-panel-0", "menu-panel-1"] {
+        let panel = desk.find(panel).expect("a panel");
+        assert!(panel.bottom() <= px(600.) - MARGIN, "{panel:?}");
+    }
 }
 
 #[gpui::test]

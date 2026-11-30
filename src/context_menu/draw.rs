@@ -7,8 +7,8 @@ use ely_core::{
     theme::{ActiveTheme as _, ControlSize, IconSize, Radius},
 };
 use gpui::{
-    App, Bounds, Div, ElementId, Entity, IntoElement, MouseButton, ParentElement, Pixels, Role,
-    SharedString, Stateful, Styled, accesskit::Action, canvas, div, prelude::*,
+    App, Bounds, Div, ElementId, Entity, IntoElement, MouseButton, ParentElement, Pixels, Rems,
+    Role, SharedString, Stateful, Styled, accesskit::Action, canvas, div, prelude::*, px, rems,
 };
 
 use super::{
@@ -17,6 +17,11 @@ use super::{
     open::{Open, Place, choose, menu_at},
     tip,
 };
+
+/// Between a panel's border and its rows.
+pub(super) const PADDING: Rems = rems(0.25);
+/// The border of Ely's surface.
+pub(super) const BORDER: Pixels = px(1.);
 
 /// A row as it looks, and as assistive technology reads it.
 pub(super) fn row(item: &MenuItem, at: usize, current: bool, cx: &App) -> Stateful<Div> {
@@ -123,7 +128,7 @@ pub(super) fn panel(
             cx.stop_propagation();
         })
         .min_w(cx.theme().menu_width())
-        .p_1()
+        .p(PADDING)
         .flex()
         .flex_col()
         .children(rows)

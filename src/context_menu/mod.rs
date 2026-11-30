@@ -17,7 +17,7 @@ use ely_core::{
 use gpui::{
     Anchor, Animation, AnimationExt as _, AnyElement, App, Bounds, Div, ElementId, Entity,
     IntoElement, KeyDownEvent, KeyUpEvent, MouseButton, MouseDownEvent, ParentElement, Pixels,
-    Point, RenderOnce, StyleRefinement, Styled, Window, anchored, div, prelude::*,
+    Point, RenderOnce, StyleRefinement, Styled, Window, anchored, div, point, prelude::*, px,
 };
 
 pub use self::model::{Menu, MenuItem};
@@ -181,10 +181,15 @@ fn hang(
         });
     let placed = anchored()
         .position(spot)
-        .snap_to_window()
+        .snap_to_window_with_margin(MARGIN)
         .child(root.with_animation((id.clone(), "in"), enter, |root, t| root.opacity(t)));
     Some(raise((id.clone(), "panel"), placed).with_priority(1))
 }
+
+/// Between a panel and the edge of the window.
+const MARGIN: Pixels = px(4.);
+/// Between a panel and its submenu.
+const GAP: Pixels = px(2.);
 
 /// The panel at `depth`, beside the row that opened it once it is known where that is.
 fn submenu(
@@ -205,18 +210,23 @@ fn submenu(
         Pixels::ZERO => cx.theme().menu_width().to_pixels(window.rem_size()),
         width => width,
     };
-    let left = row.right() + width > window.viewport_size().width && row.left() >= width;
+    // From a row to its panel's outer edge, which is as far above a panel's first row.
+    let inset = draw::PADDING.to_pixels(window.rem_size()) + draw::BORDER;
+    let reach = inset + GAP;
+    let room = reach + width + MARGIN;
+    let left = row.right() + room > window.viewport_size().width && row.left() >= room;
     let (corner, from, slide) = match left {
-        true => (Anchor::TopRight, row.origin, -1.),
-        false => (Anchor::TopLeft, row.top_right(), 1.),
+        true => (Anchor::TopRight, row.origin - point(reach, inset), -1.),
+        false => (Anchor::TopLeft, row.top_right() + point(reach, -inset), 1.),
     };
-    let panel = draw::panel(id, menu, state, depth, cx)
-        .mt_neg_1()
-        .with_animation(
-            (id.clone(), format!("sub-{depth}")),
-            enter.clone(),
-            move |panel, t| panel.opacity(t).left(motion::NUDGE * (t - 1.) * slide),
-        );
-    let placed = anchored().anchor(corner).position(from).snap_to_window();
+    let panel = draw::panel(id, menu, state, depth, cx).with_animation(
+        (id.clone(), format!("sub-{depth}")),
+        enter.clone(),
+        move |panel, t| panel.opacity(t).left(motion::NUDGE * (t - 1.) * slide),
+    );
+    let placed = anchored()
+        .anchor(corner)
+        .position(from)
+        .snap_to_window_with_margin(MARGIN);
     Some(placed.child(panel).into_any_element())
 }
