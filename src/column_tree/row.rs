@@ -10,7 +10,7 @@ use gpui::{
 };
 
 use super::{
-    Above, Cells, Chosen, Column, Content, OnHover, OnRow, OnSecondary, OnToggle, TreeRow, lines,
+    Behind, Cells, Chosen, Column, Content, OnHover, OnRow, OnSecondary, OnToggle, TreeRow, lines,
 };
 
 /// What drawing rows needs, shared by every range the list asks for.
@@ -21,8 +21,7 @@ pub(super) struct Rows {
     pub label: Option<Content>,
     pub cell: Option<Cells>,
     pub leading: Option<(Pixels, Content)>,
-    pub above: Option<(Pixels, Above)>,
-    pub behind: Option<Above>,
+    pub behind: Option<Behind>,
     pub selected: Option<usize>,
     pub also_selected: Option<Chosen>,
     pub height: Pixels,
@@ -40,10 +39,6 @@ impl Rows {
             .leading
             .as_ref()
             .map(|(width, leading)| div().flex_none().w(*width).child(leading(at, window, cx)));
-        let above = self.above.as_ref().and_then(|(over, above)| {
-            let place = div().absolute().top(-*over).left_0().w_full();
-            Some(place.child(above(at, window, cx)?))
-        });
         let behind = self.behind.as_ref().and_then(|behind| {
             let place = div().absolute().inset_0();
             Some(place.child(behind(at, window, cx)?))
@@ -110,7 +105,6 @@ impl Rows {
                     ),
             )
             .children(cells)
-            .children(above)
             .on_click(move |event, window, cx| {
                 if event.click_count() == 2 {
                     activate(at, window, cx);

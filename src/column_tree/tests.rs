@@ -8,7 +8,7 @@ use gpui::{
 use super::*;
 
 const HEIGHT: Pixels = px(20.);
-const OVER: Pixels = px(6.);
+const BAR: Pixels = px(6.);
 
 #[derive(Clone, Debug, PartialEq)]
 enum Heard {
@@ -23,6 +23,7 @@ struct Owner {
     rows: Vec<TreeRow>,
     selected: Option<usize>,
     also: Vec<usize>,
+    starts: Vec<usize>,
     scroll: UniformListScrollHandle,
     focus: FocusHandle,
     decorated: bool,
@@ -84,10 +85,17 @@ impl Render for Owner {
                 let fill = div().debug_selector(move || format!("behind-{at}"));
                 (at == 1).then(|| fill.size_full().into_any_element())
             })
-            .above(OVER, |at, _, _| {
-                let line = div().debug_selector(move || format!("above-{at}"));
-                matches!(at, 0 | 2).then(|| line.w_full().h(OVER * 2.).into_any_element())
-            })
+            .sections(
+                Sections::new(self.starts.clone()),
+                BAR,
+                |start, held, _, _| {
+                    let name = format!("header-{start}-{held}");
+                    div()
+                        .debug_selector(move || name.clone())
+                        .size_full()
+                        .into_any_element()
+                },
+            )
             .cell(|at, column, _, _| {
                 div()
                     .debug_selector(move || format!("cell-{at}-{column}"))
@@ -114,6 +122,7 @@ fn open(
         rows,
         selected: None,
         also: Vec::new(),
+        starts: vec![0, 2],
         scroll: UniformListScrollHandle::new(),
         focus: cx.focus_handle(),
         decorated,
@@ -309,7 +318,7 @@ fn the_wheel_scrolls(cx: &mut TestAppContext) {
 fn columns_line_up_and_the_tree_takes_the_rest(cx: &mut TestAppContext) {
     let (_, _, cx) = open(sample(), true, cx);
     let row = drawn("column-tree-row-a", cx).unwrap();
-    assert_eq!(row.top(), HEIGHT + OVER, "under the header");
+    assert_eq!(row.top(), HEIGHT + BAR, "under the header");
     assert_eq!(row.size, size(px(400.), HEIGHT));
     let (kind, number) = (
         drawn("cell-0-0", cx).unwrap(),
@@ -325,25 +334,67 @@ fn columns_line_up_and_the_tree_takes_the_rest(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn what_is_above_a_row_lies_across_its_top_edge(cx: &mut TestAppContext) {
-    let (heard, _, cx) = open(sample(), true, cx);
-    let (row, above) = (
-        drawn("column-tree-row-c", cx).unwrap(),
-        drawn("above-2", cx).unwrap(),
+fn sections_have_headers_and_the_first_is_held(cx: &mut TestAppContext) {
+    let (heard, owner, cx) = open(sample(), true, cx);
+    let held = drawn("header-0-true", cx).expect("the first section's");
+    assert_eq!(
+        (held.top(), held.size.height),
+        (HEIGHT, BAR),
+        "under the titles"
     );
-    assert_eq!(above.origin, point(row.left(), row.top() - OVER));
-    assert_eq!(above.size, size(row.size.width, OVER * 2.));
-    assert_eq!(row.size.height, HEIGHT, "it takes no height");
-    let before = drawn("column-tree-row-b", cx).unwrap();
-    assert_eq!(before.bottom(), row.top());
-    // Above the first row there is room for it under the header.
-    assert_eq!(drawn("above-0", cx).unwrap().top(), HEIGHT);
-    for at in [1, 3] {
-        assert!(drawn(&format!("above-{at}"), cx).is_none(), "{at}");
-    }
-    let row_again = point(above.center().x, row.top() + px(2.));
-    cx.simulate_click(row_again, Modifiers::none());
-    assert_eq!(heard.take(), [Heard::Select(2)], "the press is the row's");
+    assert!(
+        drawn("header-0-false", cx).is_none(),
+        "it is not among the rows"
+    );
+    let (b, header, c) = (
+        drawn("column-tree-row-b", cx).unwrap(),
+        drawn("header-2-false", cx).unwrap(),
+        drawn("column-tree-row-c", cx).unwrap(),
+    );
+    assert_eq!((b.bottom(), header.bottom()), (header.top(), c.top()));
+    assert_eq!(header.size, c.size);
+    cx.simulate_click(header.center(), Modifiers::none());
+    assert_eq!(heard.take(), [], "a header is no row");
+    owner.update(cx, |owner, cx| {
+        owner.starts = Vec::new();
+        cx.notify();
+    });
+    cx.run_until_parked();
+    assert!(drawn("header-0-true", cx).is_none());
+    let row = drawn("column-tree-row-a", cx).unwrap();
+    assert_eq!(row.top(), HEIGHT, "nothing is kept free without sections");
+}
+
+#[gpui::test]
+fn the_held_header_changes_as_rows_scroll_under_it(cx: &mut TestAppContext) {
+    let (heard, owner, cx) = open(leaves(60), true, cx);
+    owner.update(cx, |owner, cx| {
+        owner.starts = vec![0, 10, 40];
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let mut scroll = |rows: f32| {
+        cx.simulate_event(gpui::ScrollEvent {
+            position: point(px(100.), px(100.)),
+            delta: gpui::ScrollDelta::Pixels(point(px(0.), -HEIGHT * rows)),
+            ..Default::default()
+        });
+        cx.run_until_parked();
+        ["header-0-true", "header-10-true", "header-40-true"]
+            .map(|name| drawn(name, cx).map(|held| held.top()))
+    };
+    assert_eq!(scroll(5.), [Some(HEIGHT), None, None]);
+    // Its header is among the rows no more than a moment later.
+    assert_eq!(scroll(10.), [None, Some(HEIGHT), None]);
+    assert_eq!(scroll(30.), [None, None, Some(HEIGHT)]);
+    // A press on it is not one on the row under it.
+    cx.simulate_click(point(px(60.), HEIGHT + px(3.)), Modifiers::none());
+    assert_eq!(heard.take(), []);
+    // Keys reveal rows past the headers.
+    press("column-tree-row-k50", 1, cx);
+    cx.simulate_keystrokes("end");
+    let last = drawn("column-tree-row-k59", cx).expect("revealed");
+    assert!(last.bottom() <= px(200.5), "{last:?}");
 }
 
 #[gpui::test]
@@ -376,12 +427,12 @@ fn the_pointer_is_told_over_rows(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_page_leaves_out_what_is_free_above_the_rows(cx: &mut TestAppContext) {
+fn a_page_leaves_out_the_held_header(cx: &mut TestAppContext) {
     let (heard, _, cx) = open(leaves(500), true, cx);
     press("column-tree-row-k0", 1, cx);
     heard.take();
     cx.simulate_keystrokes("pagedown");
-    // The 174 that the header and that leave of 200.
+    // The 174 that the titles and the bar leave of 200.
     assert_eq!(heard.take(), [Heard::Select(8)]);
 }
 

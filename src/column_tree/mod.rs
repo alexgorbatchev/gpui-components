@@ -1,6 +1,7 @@
 mod keys;
 mod lines;
 mod row;
+mod sections;
 #[cfg(test)]
 mod tests;
 
@@ -13,10 +14,15 @@ use gpui::{
     prelude::*, uniform_list,
 };
 
-use self::keys::Move;
+use self::{
+    keys::Move,
+    sections::{Held, Item},
+};
+
+pub use self::sections::Sections;
 
 type Content = Rc<dyn Fn(usize, &mut Window, &mut App) -> AnyElement>;
-type Above = Rc<dyn Fn(usize, &mut Window, &mut App) -> Option<AnyElement>>;
+type Behind = Rc<dyn Fn(usize, &mut Window, &mut App) -> Option<AnyElement>>;
 type Cells = Rc<dyn Fn(usize, usize, &mut Window, &mut App) -> AnyElement>;
 type OnRow = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 type OnSecondary = Rc<dyn Fn(usize, Point<Pixels>, &mut Window, &mut App)>;
@@ -154,8 +160,8 @@ pub struct ColumnTree {
     label: Option<Content>,
     cell: Option<Cells>,
     leading: Option<(Pixels, Content)>,
-    above: Option<(Pixels, Above)>,
-    behind: Option<Above>,
+    sections: Option<Held>,
+    behind: Option<Behind>,
     selected: Option<usize>,
     also_selected: Option<Chosen>,
     row_height: Option<Pixels>,
@@ -180,7 +186,7 @@ impl ColumnTree {
             label: None,
             cell: None,
             leading: None,
-            above: None,
+            sections: None,
             behind: None,
             selected: None,
             also_selected: None,
@@ -237,16 +243,20 @@ impl ColumnTree {
         self
     }
 
-    /// Draws something along the top edge of some rows, such as a line where a
-    /// section begins. It starts `over` higher than the row, is as wide, takes no
-    /// height from the rows and hears no presses of its own. The list keeps `over`
-    /// free above the first row.
-    pub fn above(
+    /// Divides the rows into sections, each with a header that `header` draws, given
+    /// the row that starts the section and whether it is held at the top. The held
+    /// one is `bar` tall and drawn over the rows, so it fills itself.
+    pub fn sections(
         mut self,
-        over: impl Into<Pixels>,
-        above: impl Fn(usize, &mut Window, &mut App) -> Option<AnyElement> + 'static,
+        sections: Sections,
+        bar: impl Into<Pixels>,
+        header: impl Fn(usize, bool, &mut Window, &mut App) -> AnyElement + 'static,
     ) -> Self {
-        self.above = Some((over.into(), Rc::new(above)));
+        self.sections = (!sections.is_empty()).then(|| Held {
+            sections,
+            bar: bar.into(),
+            header: Rc::new(header),
+        });
         self
     }
 
@@ -361,8 +371,11 @@ impl RenderOnce for ColumnTree {
         });
         let scroll = self.scroll.unwrap_or_else(|| state.read(cx).clone());
         let leading = self.leading.as_ref().map(|(width, _)| *width);
-        let over = self.above.as_ref().map(|(over, _)| *over);
-        let over = over.unwrap_or_default();
+        let (sections, held) = match &self.sections {
+            Some(held) => (held.sections.clone(), Some((held.bar, held.header.clone()))),
+            None => Default::default(),
+        };
+        let bar = held.as_ref().map_or(Pixels::ZERO, |(bar, _)| *bar);
         let header = self
             .title
             .map(|title| header(title, leading, &self.columns, height));
@@ -384,7 +397,6 @@ impl RenderOnce for ColumnTree {
             label: self.label,
             cell: self.cell,
             leading: self.leading,
-            above: self.above,
             behind: self.behind,
             selected: self.selected,
             also_selected: self.also_selected,
@@ -397,14 +409,33 @@ impl RenderOnce for ColumnTree {
         };
         let list = uniform_list(
             (self.id.clone(), "rows"),
-            self.rows.len(),
-            move |range, window, cx| range.map(|at| drawn.draw(at, window, cx)).collect(),
+            sections.places(self.rows.len()),
+            {
+                let sections = sections.clone();
+                move |range, window, cx| {
+                    range
+                        .map(|place| match (sections.item(place), &held) {
+                            (Item::Header(start), Some((_, header))) => div()
+                                .debug_selector(move || format!("column-tree-header-{start}"))
+                                .w_full()
+                                .h(height)
+                                .child(header(start, false, window, cx))
+                                .into_any_element(),
+                            (Item::Row(at) | Item::Header(at), _) => drawn.draw(at, window, cx),
+                        })
+                        .collect()
+                }
+            },
         )
         .track_scroll(&scroll)
         .flex_1()
         .min_h_0()
         .w_full()
-        .pt(over);
+        .pt(bar);
+        let list = match self.sections {
+            Some(held) => list.with_decoration(held),
+            None => list,
+        };
         let (rows, selected) = (self.rows, self.selected);
         self.base
             .id(self.id)
@@ -418,11 +449,11 @@ impl RenderOnce for ColumnTree {
                         if event.keystroke.modifiers.modified() {
                             return;
                         }
-                        let page = page(&scroll, over, height);
+                        let page = page(&scroll, bar, height);
                         match keys::step(&rows, selected, event.keystroke.key.as_str(), page) {
                             Some(Move::To(to)) => {
                                 select(to, window, cx);
-                                scroll.scroll_to_item(to, ScrollStrategy::Nearest);
+                                scroll.scroll_to_item(sections.place(to), ScrollStrategy::Nearest);
                             }
                             Some(Move::Toggle(at, open)) => toggle(at, open, window, cx),
                             Some(Move::Activate(at)) => activate(at, window, cx),
@@ -437,8 +468,8 @@ impl RenderOnce for ColumnTree {
 }
 
 /// Rows a page holds: those in view, or one before the first frame.
-fn page(scroll: &UniformListScrollHandle, over: Pixels, height: Pixels) -> usize {
-    let view = scroll.0.borrow().base_handle.bounds().size.height - over;
+fn page(scroll: &UniformListScrollHandle, bar: Pixels, height: Pixels) -> usize {
+    let view = scroll.0.borrow().base_handle.bounds().size.height - bar;
     ((view / height).floor() as usize).max(1)
 }
 

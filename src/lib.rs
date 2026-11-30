@@ -8,5 +8,5 @@
 mod column_tree;
 mod context_menu;
 
-pub use column_tree::{Align, Column, ColumnTree, TreeRow};
+pub use column_tree::{Align, Column, ColumnTree, Sections, TreeRow};
 pub use context_menu::{ContextMenu, Menu, MenuItem};

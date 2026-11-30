@@ -84,9 +84,10 @@ fn process() -> impl IntoElement {
 
 | Export | Description |
 | :--- | :--- |
-| `ColumnTree` | The tree. `new(id, rows)`, then `title`, `columns`, `label`, `cell`, `leading`, `above`, `behind`, `selected`, `also_selected`, `row_height`, `track_scroll`, `track_focus`, `on_select`, `on_toggle`, `on_activate`, `on_secondary`, `on_hover`, and any GPUI style |
+| `ColumnTree` | The tree. `new(id, rows)`, then `title`, `columns`, `label`, `cell`, `leading`, `sections`, `behind`, `selected`, `also_selected`, `row_height`, `track_scroll`, `track_focus`, `on_select`, `on_toggle`, `on_activate`, `on_secondary`, `on_hover`, and any GPUI style |
 | `TreeRow` | One visible row: `leaf(key, name, depth)` or `branch(key, name, depth, open)` |
 | `Column` | A column: `new(title, width)`, `align`, and any GPUI style for its title |
+| `Sections` | Where rows fall into sections: `new(starts)`, `place(row)`, `is_empty()` |
 | `Align` | `Start` or `End` |
 | `ContextMenu` | Children with a menu. `new(id, menu)`, then `manual`, children and any GPUI style |
 | `Menu` | Rows and lines: `new()`, then `item` and `separator` |
