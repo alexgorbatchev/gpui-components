@@ -8,6 +8,7 @@ use gpui::{
 use super::*;
 
 const HEIGHT: Pixels = px(20.);
+const OVER: Pixels = px(6.);
 
 #[derive(Clone, Debug, PartialEq)]
 enum Heard {
@@ -75,6 +76,10 @@ impl Render for Owner {
                     .debug_selector(move || format!("label-{at}"))
                     .child(format!("row {at}"))
                     .into_any_element()
+            })
+            .above(OVER, |at, _, _| {
+                let line = div().debug_selector(move || format!("above-{at}"));
+                matches!(at, 0 | 2).then(|| line.w_full().h(OVER * 2.).into_any_element())
             })
             .cell(|at, column, _, _| {
                 div()
@@ -296,7 +301,7 @@ fn the_wheel_scrolls(cx: &mut TestAppContext) {
 fn columns_line_up_and_the_tree_takes_the_rest(cx: &mut TestAppContext) {
     let (_, _, cx) = open(sample(), true, cx);
     let row = drawn("column-tree-row-a", cx).unwrap();
-    assert_eq!(row.top(), HEIGHT, "under the header");
+    assert_eq!(row.top(), HEIGHT + OVER, "under the header");
     assert_eq!(row.size, size(px(400.), HEIGHT));
     let (kind, number) = (
         drawn("cell-0-0", cx).unwrap(),
@@ -305,10 +310,43 @@ fn columns_line_up_and_the_tree_takes_the_rest(cx: &mut TestAppContext) {
     assert_eq!(kind.left(), px(300.), "at the column's start");
     assert_eq!(number.right(), px(400.), "at the column's end");
     assert_eq!(drawn("cell-2-0", cx).unwrap().left(), kind.left());
+    assert_eq!(Column::new("Kind", px(60.)).width(), px(60.));
     assert!(drawn("leading", cx).is_some());
     let label = drawn("label-1", cx).unwrap();
     let chevron = drawn("column-tree-chevron-b", cx).unwrap();
     assert!(chevron.left() >= px(30.) && label.left() >= chevron.right());
+}
+
+#[gpui::test]
+fn what_is_above_a_row_lies_across_its_top_edge(cx: &mut TestAppContext) {
+    let (heard, _, cx) = open(sample(), true, cx);
+    let (row, above) = (
+        drawn("column-tree-row-c", cx).unwrap(),
+        drawn("above-2", cx).unwrap(),
+    );
+    assert_eq!(above.origin, point(row.left(), row.top() - OVER));
+    assert_eq!(above.size, size(row.size.width, OVER * 2.));
+    assert_eq!(row.size.height, HEIGHT, "it takes no height");
+    let before = drawn("column-tree-row-b", cx).unwrap();
+    assert_eq!(before.bottom(), row.top());
+    // Above the first row there is room for it under the header.
+    assert_eq!(drawn("above-0", cx).unwrap().top(), HEIGHT);
+    for at in [1, 3] {
+        assert!(drawn(&format!("above-{at}"), cx).is_none(), "{at}");
+    }
+    let row_again = point(above.center().x, row.top() + px(2.));
+    cx.simulate_click(row_again, Modifiers::none());
+    assert_eq!(heard.take(), [Heard::Select(2)], "the press is the row's");
+}
+
+#[gpui::test]
+fn a_page_leaves_out_what_is_free_above_the_rows(cx: &mut TestAppContext) {
+    let (heard, _, cx) = open(leaves(500), true, cx);
+    press("column-tree-row-k0", 1, cx);
+    heard.take();
+    cx.simulate_keystrokes("pagedown");
+    // The 174 that the header and that leave of 200.
+    assert_eq!(heard.take(), [Heard::Select(8)]);
 }
 
 #[gpui::test]

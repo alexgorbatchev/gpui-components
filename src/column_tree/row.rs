@@ -9,7 +9,7 @@ use gpui::{
     AnyElement, App, ElementId, IntoElement, MouseButton, Pixels, Role, Window, div, prelude::*,
 };
 
-use super::{Cells, Chosen, Column, Content, OnRow, OnSecondary, OnToggle, TreeRow, lines};
+use super::{Above, Cells, Chosen, Column, Content, OnRow, OnSecondary, OnToggle, TreeRow, lines};
 
 /// What drawing rows needs, shared by every range the list asks for.
 pub(super) struct Rows {
@@ -19,6 +19,7 @@ pub(super) struct Rows {
     pub label: Option<Content>,
     pub cell: Option<Cells>,
     pub leading: Option<(Pixels, Content)>,
+    pub above: Option<(Pixels, Above)>,
     pub selected: Option<usize>,
     pub also_selected: Option<Chosen>,
     pub height: Pixels,
@@ -35,6 +36,10 @@ impl Rows {
             .leading
             .as_ref()
             .map(|(width, leading)| div().flex_none().w(*width).child(leading(at, window, cx)));
+        let above = self.above.as_ref().and_then(|(over, above)| {
+            let place = div().absolute().top(-*over).left_0().w_full();
+            Some(place.child(above(at, window, cx)?))
+        });
         let label = match &self.label {
             Some(label) => label(at, window, cx),
             None => Ellipsis::new(row.name.clone()).into_any_element(),
@@ -62,6 +67,7 @@ impl Rows {
             .aria_level(row.depth + 1)
             .aria_selected(selected)
             .when_some(row.open, |row, open| row.aria_expanded(open))
+            .relative()
             .flex()
             .items_center()
             .w_full()
@@ -95,6 +101,7 @@ impl Rows {
                     ),
             )
             .children(cells)
+            .children(above)
             .on_click(move |event, window, cx| {
                 if event.click_count() == 2 {
                     activate(at, window, cx);

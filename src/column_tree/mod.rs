@@ -16,6 +16,7 @@ use gpui::{
 use self::keys::Move;
 
 type Content = Rc<dyn Fn(usize, &mut Window, &mut App) -> AnyElement>;
+type Above = Rc<dyn Fn(usize, &mut Window, &mut App) -> Option<AnyElement>>;
 type Cells = Rc<dyn Fn(usize, usize, &mut Window, &mut App) -> AnyElement>;
 type OnRow = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 type OnSecondary = Rc<dyn Fn(usize, Point<Pixels>, &mut Window, &mut App)>;
@@ -88,6 +89,11 @@ impl Column {
         }
     }
 
+    /// How wide it is.
+    pub fn width(&self) -> Pixels {
+        self.width
+    }
+
     /// Where its title and cells sit.
     pub fn align(mut self, align: Align) -> Self {
         self.align = align;
@@ -152,6 +158,7 @@ pub struct ColumnTree {
     label: Option<Content>,
     cell: Option<Cells>,
     leading: Option<(Pixels, Content)>,
+    above: Option<(Pixels, Above)>,
     selected: Option<usize>,
     also_selected: Option<Chosen>,
     row_height: Option<Pixels>,
@@ -175,6 +182,7 @@ impl ColumnTree {
             label: None,
             cell: None,
             leading: None,
+            above: None,
             selected: None,
             also_selected: None,
             row_height: None,
@@ -226,6 +234,19 @@ impl ColumnTree {
         leading: impl Fn(usize, &mut Window, &mut App) -> AnyElement + 'static,
     ) -> Self {
         self.leading = Some((width.into(), Rc::new(leading)));
+        self
+    }
+
+    /// Draws something along the top edge of some rows, such as a line where a
+    /// section begins. It starts `over` higher than the row, is as wide, takes no
+    /// height from the rows and hears no presses of its own. The list keeps `over`
+    /// free above the first row.
+    pub fn above(
+        mut self,
+        over: impl Into<Pixels>,
+        above: impl Fn(usize, &mut Window, &mut App) -> Option<AnyElement> + 'static,
+    ) -> Self {
+        self.above = Some((over.into(), Rc::new(above)));
         self
     }
 
@@ -318,6 +339,8 @@ impl RenderOnce for ColumnTree {
         });
         let scroll = self.scroll.unwrap_or_else(|| state.read(cx).clone());
         let leading = self.leading.as_ref().map(|(width, _)| *width);
+        let over = self.above.as_ref().map(|(over, _)| *over);
+        let over = over.unwrap_or_default();
         let header = self
             .title
             .map(|title| header(title, leading, &self.columns, height));
@@ -339,6 +362,7 @@ impl RenderOnce for ColumnTree {
             label: self.label,
             cell: self.cell,
             leading: self.leading,
+            above: self.above,
             selected: self.selected,
             also_selected: self.also_selected,
             height,
@@ -355,7 +379,8 @@ impl RenderOnce for ColumnTree {
         .track_scroll(&scroll)
         .flex_1()
         .min_h_0()
-        .w_full();
+        .w_full()
+        .pt(over);
         let (rows, selected) = (self.rows, self.selected);
         self.base
             .id(self.id)
@@ -369,7 +394,7 @@ impl RenderOnce for ColumnTree {
                         if event.keystroke.modifiers.modified() {
                             return;
                         }
-                        let page = page(&scroll, height);
+                        let page = page(&scroll, over, height);
                         match keys::step(&rows, selected, event.keystroke.key.as_str(), page) {
                             Some(Move::To(to)) => {
                                 select(to, window, cx);
@@ -388,8 +413,8 @@ impl RenderOnce for ColumnTree {
 }
 
 /// Rows a page holds: those in view, or one before the first frame.
-fn page(scroll: &UniformListScrollHandle, height: Pixels) -> usize {
-    let view = scroll.0.borrow().base_handle.bounds().size.height;
+fn page(scroll: &UniformListScrollHandle, over: Pixels, height: Pixels) -> usize {
+    let view = scroll.0.borrow().base_handle.bounds().size.height - over;
     ((view / height).floor() as usize).max(1)
 }
 
