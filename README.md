@@ -4,10 +4,13 @@ Components for [GPUI](https://www.gpui.rs) that extend [Ely](https://elygpui.com
 
 ![ColumnTree showing a file tree with sizes and dates](docs/column_tree.png)
 
+![ContextMenu showing signals with their names at the end and a tooltip](docs/context_menu.png)
+
 ## What It Does
 
 - Adds components Ely does not have, in Ely's theme, density and fonts.
 - Provides `ColumnTree`, a tree with columns. Its owner keeps what is open and selected, one row or several.
+- Provides `ContextMenu`, Ely's context menu with quiet text at the end of rows and tooltips that explain them.
 
 ## How It Works
 
@@ -21,6 +24,8 @@ Components for [GPUI](https://www.gpui.rs) that extend [Ely](https://elygpui.com
 - `ColumnTree` draws only rows in view.
 - Lines join each row to its parent's and end at the last one. `ColumnTree` reads them from the rows' depths, so pass rows depth first.
 - It takes the keyboard only while a focus handle you pass has focus.
+- `ContextMenu` has focus while it is open and then gives it back. Arrows, Home and End move, Right and Left open and close submenus, Enter and Space choose once released, and Escape backs out. `manual` opens it at a point of your choosing instead of on a right press.
+- A tooltip shows beside the menu once the pointer or the keyboard rests on its row. It never covers the row or its submenu, and stays away where a window has no room for that. Assistive technology reads it as the row's description.
 - It reads Ely's theme and panics if Ely was not initialized.
 - Nothing touches the network, the filesystem or the environment.
 
@@ -60,6 +65,21 @@ fn files(open: bool) -> impl IntoElement {
 
 [`examples/column_tree.rs`](examples/column_tree.rs) is a complete app with selection and the keyboard.
 
+```rust
+use gpui::{IntoElement, ParentElement, div};
+use gpui_components::{ContextMenu, Menu, MenuItem};
+
+fn process() -> impl IntoElement {
+    let stop = MenuItem::new("Terminate")
+        .trailing("SIGTERM")
+        .tooltip("Asks the process to exit.")
+        .on_click(|_, _| { /* act on it */ });
+    ContextMenu::new("process", Menu::new().item(stop)).child(div().child("zed"))
+}
+```
+
+[`examples/context_menu.rs`](examples/context_menu.rs) has a submenu and disabled rows.
+
 ## API
 
 | Export | Description |
@@ -68,6 +88,9 @@ fn files(open: bool) -> impl IntoElement {
 | `TreeRow` | One visible row: `leaf(key, name, depth)` or `branch(key, name, depth, open)` |
 | `Column` | A column: `new(title, width)`, `align`, and any GPUI style for its title |
 | `Align` | `Start` or `End` |
+| `ContextMenu` | Children with a menu. `new(id, menu)`, then `manual`, children and any GPUI style |
+| `Menu` | Rows and lines: `new()`, then `item` and `separator` |
+| `MenuItem` | A row: `new(label)` or `submenu(label, menu)`, then `icon`, `trailing`, `tooltip`, `disabled` and `on_click` |
 
 ## Compatibility
 
