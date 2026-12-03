@@ -16,6 +16,8 @@ use super::{
 /// What drawing rows needs, shared by every range the list asks for.
 pub(super) struct Rows {
     pub id: ElementId,
+    pub flush_start: bool,
+    pub outline: bool,
     pub rows: Rc<[TreeRow]>,
     pub columns: Rc<[Column]>,
     pub label: Option<Content>,
@@ -90,9 +92,12 @@ impl Rows {
                     .gap_1()
                     .min_w_0()
                     .h_full()
-                    .px_2()
-                    .child(guides(&self.rows, at, cx))
-                    .child(self.chevron(at, cx))
+                    .pr_2()
+                    .when(!self.flush_start, |cell| cell.pl_2())
+                    .when(self.outline, |cell| {
+                        cell.child(guides(&self.rows, at, self.flush_start, cx))
+                            .child(self.chevron(at, cx))
+                    })
                     .child(
                         div()
                             .when(selected, |label| {
@@ -156,24 +161,31 @@ impl Rows {
 }
 
 /// The lines that join a row to its parent and pass it by.
-fn guides(rows: &[TreeRow], at: usize, cx: &App) -> impl IntoElement + use<> {
+fn guides(rows: &[TreeRow], at: usize, flush_start: bool, cx: &App) -> impl IntoElement + use<> {
     let theme = cx.theme();
     // Translucent, so it shows as much on a selected row.
     let color = theme.colors.fg_subtle.opacity(0.45);
     let row = &rows[at];
     let branch = row.open.is_some();
-    div().absolute().inset_0().px_2().flex().children(
-        lines::lines(rows, at)
-            .into_iter()
-            .enumerate()
-            .map(|(level, line)| {
-                let slot = div().flex_none().w(theme.tree_indent()).h_full();
-                let Some(line) = line else {
-                    return slot;
-                };
-                let name = row.key.clone();
-                slot.debug_selector(move || format!("column-tree-{}-{name}-{level}", line.name()))
+    div()
+        .absolute()
+        .inset_0()
+        .when(!flush_start, |lines| lines.pl_2())
+        .flex()
+        .children(
+            lines::lines(rows, at)
+                .into_iter()
+                .enumerate()
+                .map(|(level, line)| {
+                    let slot = div().flex_none().w(theme.tree_indent()).h_full();
+                    let Some(line) = line else {
+                        return slot;
+                    };
+                    let name = row.key.clone();
+                    slot.debug_selector(move || {
+                        format!("column-tree-{}-{name}-{level}", line.name())
+                    })
                     .child(lines::draw(line, branch, color))
-            }),
-    )
+                }),
+        )
 }

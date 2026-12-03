@@ -86,6 +86,7 @@ impl Render for Files {
         let muted = colors.fg_muted;
         div().size_full().p_4().bg(colors.bg).child(
             ColumnTree::new("files", rows)
+                .flush_start()
                 .title("Name", move |title| {
                     title.text_color(muted).font_weight(FontWeight::MEDIUM)
                 })

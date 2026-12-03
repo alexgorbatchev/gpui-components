@@ -28,6 +28,7 @@ struct Owner {
     focus: FocusHandle,
     decorated: bool,
     activates: bool,
+    flush: bool,
     heard: Rc<RefCell<Vec<Heard>>>,
     hovered: Rc<RefCell<Vec<(usize, bool)>>>,
 }
@@ -46,6 +47,7 @@ impl Render for Owner {
             .selected(self.selected)
             .also_selected(move |at| also.contains(&at))
             .row_height(HEIGHT)
+            .when(self.flush, |tree| tree.flush_start())
             .track_focus(&self.focus)
             .track_scroll(&self.scroll)
             .on_select(move |at, _, cx| {
@@ -135,6 +137,7 @@ fn open(
         focus: cx.focus_handle(),
         decorated,
         activates: false,
+        flush: false,
         heard: notes,
         hovered: Rc::default(),
     });
@@ -211,6 +214,33 @@ fn several_rows_can_be_chosen(cx: &mut TestAppContext) {
     cx.update(|window, cx| window.focus(&focus, cx));
     cx.simulate_keystrokes("down");
     assert_eq!(owner.read_with(cx, |owner, _| owner.selected), Some(1));
+}
+
+#[gpui::test]
+fn flush_rows_use_the_first_column_edge(cx: &mut TestAppContext) {
+    let (_, owner, cx) = open(leaves(2), true, cx);
+    owner.update(cx, |owner, cx| {
+        owner.flush = true;
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let edge = drawn("leading", cx).unwrap().right();
+    assert_eq!(drawn("label-0", cx).unwrap().left(), edge);
+    assert!(drawn("column-tree-chevron-k0", cx).is_none());
+
+    owner.update(cx, |owner, cx| {
+        owner.rows = sample();
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let root = drawn("column-tree-chevron-a", cx).unwrap();
+    let child = drawn("column-tree-chevron-b", cx).unwrap();
+    assert_eq!(root.left(), edge);
+    assert_eq!(child.left(), root.right());
+    assert_eq!(
+        drawn("column-tree-stem-a-0", cx).unwrap().center().x,
+        root.center().x
+    );
 }
 
 #[gpui::test]

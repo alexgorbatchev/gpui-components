@@ -21,7 +21,7 @@ Components for [GPUI](https://www.gpui.rs) that extend [Ely](https://elygpui.com
 ## How it Really Works
 
 - Components are GPUI elements built each frame. `ColumnTree` keeps only a scroll position between frames, and only until you pass your own scroll handle.
-- `ColumnTree` draws only rows in view.
+- `ColumnTree` draws only rows in view. In a padded panel, `flush_start()` aligns the tree with the panel contents. Flat lists of leaves use the full label width.
 - Lines join each row to its parent's and end at the last one. `ColumnTree` reads them from the rows' depths, so pass rows depth first.
 - It takes the keyboard only while a focus handle you pass has focus.
 - `ContextMenu` has focus while it is open and then gives it back. Arrows, Home and End move, Right and Left open and close submenus, Enter and Space choose once released, and Escape backs out. `manual` opens it at a point of your choosing instead of on a right press.
@@ -84,7 +84,7 @@ fn process() -> impl IntoElement {
 
 | Export | Description |
 | :--- | :--- |
-| `ColumnTree` | The tree. `new(id, rows)`, then `title`, `columns`, `label`, `cell`, `leading`, `sections`, `behind`, `selected`, `also_selected`, `row_height`, `track_scroll`, `track_focus`, `on_select`, `on_toggle`, `on_activate`, `activates_branches`, `on_secondary`, `on_hover`, and any GPUI style |
+| `ColumnTree` | The tree. `new(id, rows)`, then `title`, `flush_start`, `columns`, `label`, `cell`, `leading`, `sections`, `behind`, `selected`, `also_selected`, `row_height`, `track_scroll`, `track_focus`, `on_select`, `on_toggle`, `on_activate`, `activates_branches`, `on_secondary`, `on_hover`, and any GPUI style |
 | `TreeRow` | One visible row: `leaf(key, name, depth)` or `branch(key, name, depth, open)` |
 | `Column` | A column: `new(title, width)`, `head`, `align`, and any GPUI style for its title |
 | `Sections` | Where rows fall into sections: `new(starts)`, `place(row)`, `is_empty()` |

@@ -186,6 +186,7 @@ pub struct ColumnTree {
     selected: Option<usize>,
     also_selected: Option<Chosen>,
     row_height: Option<Pixels>,
+    flush_start: bool,
     scroll: Option<UniformListScrollHandle>,
     focus: Option<FocusHandle>,
     on_select: Option<OnRow>,
@@ -213,6 +214,7 @@ impl ColumnTree {
             selected: None,
             also_selected: None,
             row_height: None,
+            flush_start: false,
             scroll: None,
             focus: None,
             on_select: None,
@@ -227,6 +229,13 @@ impl ColumnTree {
     /// Shows a header, with this title over the tree and each column's own.
     pub fn title(mut self, title: impl Into<SharedString>, style: impl FnOnce(Div) -> Div) -> Self {
         self.title = Some(style(div().child(title.into())));
+        self
+    }
+
+    /// Start rows at the edge of an already padded container. A flat list of
+    /// leaves also gives the space for disclosure arrows back to its labels.
+    pub fn flush_start(mut self) -> Self {
+        self.flush_start = true;
         self
     }
 
@@ -422,6 +431,12 @@ impl RenderOnce for ColumnTree {
         };
         let drawn = row::Rows {
             id: self.id.clone(),
+            flush_start: self.flush_start,
+            outline: !self.flush_start
+                || self
+                    .rows
+                    .iter()
+                    .any(|row| row.open.is_some() || row.depth > 0),
             rows: self.rows.clone(),
             columns: self.columns,
             label: self.label,
