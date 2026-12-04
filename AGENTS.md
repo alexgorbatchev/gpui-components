@@ -7,7 +7,9 @@ A library of GPUI components that extend Ely.
 - Prepare dependencies: `just setup`.
 - Full checks: `just check`. Tests: `just test [name]`. Coverage: `just coverage`.
 - Open an example: `just example column_tree`.
-- Draw an example without a display: `just screenshot column_tree <file.png>`.
+- List the GPUI scene for an example with `just screenshots <example> list`.
+- Render a scene to `<example>.png` without a display using `gpui-screenshots`
+  through `just screenshots <example> capture <directory>`.
 - On Linux run cargo commands through `just`: its recipes find libraries whose
   `-dev` packages are not installed.
 
@@ -23,8 +25,10 @@ A library of GPUI components that extend Ely.
   mix with another GPUI release in one app.
 - Keep the public API small and documented; `missing_docs` is an error.
 - Runtime changes need behavioral tests and at least 90% line and function
-  coverage. Inspect a fresh screenshot of each changed component, and refresh
-  its image in `docs/`.
+  coverage. Render before and after at the same scene, size, and theme. Use
+  `agent-snip image diff <before.png> <after.png>` to compare and inspect the
+  PNGs. Use `agent-snip screen capture` to verify OS window behavior. Refresh
+  the affected component's image in `docs/`.
 - One directory per component under `src/`, one example per component.
 - Update `README.md` with any public API change.
 - Never commit private internal domains, hostnames or credentials.

@@ -1,22 +1,27 @@
 //! A process with a menu of signals.
 //!
-//! `cargo run --example context_menu` opens it in a window, where a right press opens
-//! the menu; `cargo run --example context_menu -- menu.png` draws it to a file.
+//! `just example context_menu` opens a window with a right-click menu.
+//! `just screenshots context_menu capture .tmp/after` renders the open submenu to a PNG.
 
-use std::{path::PathBuf, sync::Arc, time::Duration};
+use std::time::Duration;
 
-use anyhow::Context as _;
 use ely_core::{
     primitives::IconName,
     theme::{ActiveTheme as _, Mode, Theme},
 };
 use gpui::{
-    AnyWindowHandle, App, AppContext as _, Bounds, Context, FocusHandle, HeadlessAppContext,
-    IntoElement, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, MouseButton, MouseDownEvent,
-    ParentElement, PlatformInput, Render, SharedString, Styled, Window, WindowBounds,
-    WindowOptions, div, point, prelude::*, px, size,
+    App, AppContext as _, Bounds, Context, FocusHandle, IntoElement, ParentElement, Render,
+    SharedString, Styled, Window, WindowBounds, WindowOptions, div, prelude::*, px, size,
 };
 use gpui_components::{ContextMenu, Menu, MenuItem};
+use gpui_screenshots::{Runner, Scene};
+
+#[cfg(test)]
+#[path = "tests/context_menu.rs"]
+mod tests;
+
+const WIDTH: f32 = 820.;
+const HEIGHT: f32 = 280.;
 
 struct Process {
     focus: FocusHandle,
@@ -96,65 +101,39 @@ fn init(cx: &mut App) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Draws the window once the menu is open on the row that keys lead to.
-fn draw(file: PathBuf) -> anyhow::Result<()> {
-    let platform = gpui_platform::current_platform(true);
-    let mut cx = HeadlessAppContext::with_platform(
-        platform.text_system(),
-        Arc::new(ely_core::Assets),
-        gpui_platform::current_headless_renderer,
-    );
-    cx.update(init)?;
-    let window: AnyWindowHandle = cx
-        .open_window(size(px(820.), px(280.)), |window, cx| {
-            cx.new(|cx| Process::new(window, cx))
-        })?
-        .into();
-    cx.run_until_parked();
-    let mut events = vec![PlatformInput::MouseDown(MouseDownEvent {
-        button: MouseButton::Right,
-        position: point(px(24.), px(56.)),
-        modifiers: Modifiers::none(),
-        click_count: 1,
-        first_mouse: false,
-    })];
-    for key in ["up", "right"] {
-        let keystroke = Keystroke::parse(key)?;
-        events.push(PlatformInput::KeyDown(KeyDownEvent {
-            keystroke: keystroke.clone(),
-            is_held: false,
-            prefer_character_input: false,
-        }));
-        events.push(PlatformInput::KeyUp(KeyUpEvent { keystroke }));
-    }
-    let refresh = |cx: &mut HeadlessAppContext| {
-        cx.update(|cx| window.update(cx, |_, window, _| window.refresh()))?;
-        cx.run_until_parked();
-        anyhow::Ok(())
-    };
-    for event in events {
-        cx.update(|cx| window.update(cx, |_, window, cx| window.dispatch_event(event, cx)))?;
-        refresh(&mut cx)?;
-    }
-    // The tooltip waits by the app's clock, and fades in by the real one.
-    cx.advance_clock(Duration::from_secs(1));
-    refresh(&mut cx)?;
-    std::thread::sleep(Duration::from_millis(300));
-    refresh(&mut cx)?;
-    cx.capture_screenshot(window)?
-        .save(&file)
-        .with_context(|| format!("write {}", file.display()))
+fn screenshots() -> Runner<(), Process> {
+    Runner::new("context_menu")
+        .assets(ely_core::Assets)
+        .init(init)
+        .on_appearance(|appearance, cx| {
+            Theme::set_mode_now(Mode::from(appearance), cx);
+        })
+        .scene(
+            Scene::new("context_menu")
+                .size(WIDTH, HEIGHT)
+                .view(|_, window, cx| cx.new(|cx| Process::new(window, cx)))
+                .step(|driver, _| driver.right_click(24., 56.))
+                .step(|driver, _| driver.press("up"))
+                .step(|driver, _| driver.press("right"))
+                .step(|driver, _| {
+                    // The tooltip waits by the app's clock, and fades in by the real one.
+                    driver.advance(Duration::from_secs(1));
+                    driver.refresh()?;
+                    driver.sleep(Duration::from_millis(300));
+                    Ok(())
+                }),
+        )
 }
 
 fn main() -> anyhow::Result<()> {
-    if let Some(file) = std::env::args_os().nth(1) {
-        return draw(file.into());
+    if std::env::args_os().nth(1).is_some() {
+        return screenshots().run();
     }
     gpui_platform::application()
         .with_assets(ely_core::Assets)
         .run(|cx| {
             init(cx).expect("Ely starts");
-            let bounds = Bounds::centered(None, size(px(820.), px(280.)), cx);
+            let bounds = Bounds::centered(None, size(px(WIDTH), px(HEIGHT)), cx);
             let options = WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 ..Default::default()

@@ -1,18 +1,24 @@
 //! A file tree with sizes and dates.
 //!
-//! `cargo run --example column_tree` opens it in a window;
-//! `cargo run --example column_tree -- tree.png` draws it to a file.
+//! `just example column_tree` opens it in a window.
+//! `just screenshots column_tree capture .tmp/after` renders it to a PNG.
 
-use std::{collections::HashSet, path::PathBuf, sync::Arc, time::Duration};
+use std::{collections::HashSet, time::Duration};
 
-use anyhow::Context as _;
 use ely_core::theme::{ActiveTheme as _, Mode, Theme};
 use gpui::{
-    App, AppContext as _, Bounds, Context, FocusHandle, FontWeight, HeadlessAppContext,
-    IntoElement, ParentElement, Render, Styled, Window, WindowBounds, WindowOptions, div,
-    prelude::*, px, size,
+    App, AppContext as _, Bounds, Context, FocusHandle, FontWeight, IntoElement, ParentElement,
+    Render, Styled, Window, WindowBounds, WindowOptions, div, prelude::*, px, size,
 };
 use gpui_components::{Align, Column, ColumnTree, TreeRow};
+use gpui_screenshots::{Runner, Scene};
+
+#[cfg(test)]
+#[path = "tests/column_tree.rs"]
+mod tests;
+
+const WIDTH: f32 = 560.;
+const HEIGHT: f32 = 380.;
 
 /// A path's depth, name, size, and date. Folders have no size of their own.
 type File = (usize, &'static str, Option<&'static str>, &'static str);
@@ -134,35 +140,33 @@ fn init(cx: &mut App) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn draw(file: PathBuf) -> anyhow::Result<()> {
-    let platform = gpui_platform::current_platform(true);
-    let mut cx = HeadlessAppContext::with_platform(
-        platform.text_system(),
-        Arc::new(ely_core::Assets),
-        gpui_platform::current_headless_renderer,
-    );
-    cx.update(init)?;
-    let window = cx.open_window(size(px(560.), px(380.)), |window, cx| {
-        cx.new(|cx| Files::new(window, cx))
-    })?;
-    cx.run_until_parked();
-    std::thread::sleep(Duration::from_millis(300));
-    cx.update(|cx| window.update(cx, |_, _, cx| cx.notify()))?;
-    cx.run_until_parked();
-    cx.capture_screenshot(window.into())?
-        .save(&file)
-        .with_context(|| format!("write {}", file.display()))
+fn screenshots() -> Runner<(), Files> {
+    Runner::new("column_tree")
+        .assets(ely_core::Assets)
+        .init(init)
+        .on_appearance(|appearance, cx| {
+            Theme::set_mode_now(Mode::from(appearance), cx);
+        })
+        .scene(
+            Scene::new("column_tree")
+                .size(WIDTH, HEIGHT)
+                .view(|_, window, cx| cx.new(|cx| Files::new(window, cx)))
+                .step(|driver, _| {
+                    driver.sleep(Duration::from_millis(300));
+                    Ok(())
+                }),
+        )
 }
 
 fn main() -> anyhow::Result<()> {
-    if let Some(file) = std::env::args_os().nth(1) {
-        return draw(file.into());
+    if std::env::args_os().nth(1).is_some() {
+        return screenshots().run();
     }
     gpui_platform::application()
         .with_assets(ely_core::Assets)
         .run(|cx| {
             init(cx).expect("Ely starts");
-            let bounds = Bounds::centered(None, size(px(560.), px(380.)), cx);
+            let bounds = Bounds::centered(None, size(px(WIDTH), px(HEIGHT)), cx);
             let options = WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 ..Default::default()

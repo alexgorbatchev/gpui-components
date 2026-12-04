@@ -17,17 +17,16 @@ link:
 
 # Run the tests; a name filters them
 test *filter: link
-    cargo test --locked --lib "$@"
+    cargo test --locked --lib --examples "$@"
     cargo test --locked --doc
 
 # Open an example in a window
 example name="column_tree": link
     cargo run --locked --example "$1"
 
-# Render an example to a PNG file without a display
-screenshot name="column_tree" file=".tmp/column_tree.png": link
-    mkdir -p "$(dirname "$2")"
-    cargo run --locked --example "$1" -- "$2"
+# List, capture, or open a gpui-screenshots scene for an example
+screenshots name +args: link
+    example=$1; shift; cargo run --locked --example "$example" -- "$@"
 
 # Apply formatting
 fmt:

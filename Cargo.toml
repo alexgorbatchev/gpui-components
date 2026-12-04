@@ -19,6 +19,7 @@ anyhow = "1"
 ely-core = { version = "=0.2.0", features = ["test-support"] }
 gpui = { package = "gpui-pre", version = "=0.3.10", features = ["test-support"] }
 gpui_platform = { package = "gpui-pre-platform", version = "=0.3.10", features = ["font-kit", "runtime_shaders", "wayland", "x11", "test-support"] }
+gpui-screenshots = { git = "https://github.com/alexgorbatchev/gpui-screenshots", rev = "16c0c5d2b669f790cd4014b230247a6471589ca1" }
 
 [profile.dev]
 debug = "line-tables-only"
