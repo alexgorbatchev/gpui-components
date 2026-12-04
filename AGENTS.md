@@ -24,8 +24,8 @@ A library of GPUI components that extend Ely.
 - Pin `ely-core` and the exact `gpui-pre` release it requires. The two cannot
   mix with another GPUI release in one app.
 - Keep the public API small and documented; `missing_docs` is an error.
-- Runtime changes need behavioral tests and at least 90% line and function
-  coverage. Render before and after at the same scene, size, and theme. Use
+- For executable behavior changes, add or update meaningful behavioral tests and apply the coverage scope and metrics in the `programming` skill.
+  Render before and after at the same scene, size, and theme. Use
   `agent-snip image diff <before.png> <after.png>` to compare and inspect the
   PNGs. Use `agent-snip screen capture` to verify OS window behavior. Refresh
   the affected component's image in `docs/`.
