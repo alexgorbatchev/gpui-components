@@ -46,3 +46,7 @@ coverage: link
 
 # Validate without modifying files
 check: fmt-check lint test
+
+# Remove reinstallable dependencies and generated outputs
+clean:
+    git --literal-pathspecs clean -fdX -- target/
